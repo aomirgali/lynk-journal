@@ -431,12 +431,13 @@
     f.startOdometer.value = c ? c.startOdometer : '';
     f.tankVolume.value = (c && c.tankVolume) || '';
     f.defaultFuelUnit.value = (c && c.defaultFuelUnit) || 'l';
+    fillCarGradeSelect((c && c.defaultFuelGrade) || '');
     f.defaultElecUnit.value = (c && c.defaultElecUnit) || 'l';
     f.batteryKwh.value = (c && c.batteryKwh) || '';
     f.fuelPrice.value = (d.settings && d.settings.fuelPrice) || '';
     f.elecPrice.value = (d.settings && d.settings.elecPrice) || '';
     engineFieldsVisibility(f.engine.value, f);
-    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToForm(f);
   }
 
   // ---------- Формы записей ----------
@@ -456,7 +457,7 @@
     f.fuelSum.value = d.fuelSum ?? 0;
     f.fuelPrice.value = d.fuelPrice ?? c.settings.fuelPrice ?? '';
     $('gradeField').classList.toggle('hidden', !takesGrade(c.engine));
-    fillGradeSelect(d.fuelGrade || '');
+    fillGradeSelect(ev ? (d.fuelGrade || '') : (c.defaultFuelGrade || ''));
     // Редактирование: значения хранятся в литрах/кВт·ч. Новая запись: единица по умолчанию из машины.
     f.fuelAmtUnit.value = 'sum';
     f.elecAmtUnit.value = 'sum';
@@ -466,7 +467,17 @@
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
     f.elecLeftBefore.value = d.elecLeftBefore ?? '';
-    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToForm(f);
+  }
+
+  // Прокрутка к форме без «прыжка»: если форма уже видна — ничего не делаем,
+  // иначе сдвигаем так, чтобы она была под закреплённой шапкой.
+  function scrollToForm(el) {
+    const header = document.querySelector('header');
+    const top = header ? header.getBoundingClientRect().bottom : 0;
+    const r = el.getBoundingClientRect();
+    if (r.top >= top + 8 && r.bottom <= window.innerHeight) return;
+    window.scrollTo({ top: window.scrollY + r.top - top - 12, behavior: 'smooth' });
   }
 
   function openRepairForm(r) {
@@ -658,6 +669,7 @@
       startOdometer: Number(f.startOdometer.value) || 0,
       tankVolume: Number(f.tankVolume.value) || 0,
       defaultFuelUnit: f.defaultFuelUnit.value === 'pct' ? 'pct' : 'l',
+      defaultFuelGrade: f.defaultFuelGrade.value || null,
       defaultElecUnit: f.defaultElecUnit.value === 'pct' ? 'pct' : 'l',
       batteryKwh: Number(f.batteryKwh.value) || 0,
       settings: {
@@ -833,6 +845,16 @@
       fillGradeSelect('');
     }
   });
+
+  // Марка ГСМ по умолчанию для машины (в карточке машины)
+  function fillCarGradeSelect(selected) {
+    const sel = $('carForm').defaultFuelGrade;
+    const list = grades().slice();
+    if (selected && !list.includes(selected)) list.push(selected);
+    sel.innerHTML = '<option value="">не выбрана</option>' +
+      list.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    sel.value = selected || '';
+  }
 
   function renderGrades() {
     const box = $('gradeList');

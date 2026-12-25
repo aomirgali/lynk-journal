@@ -180,6 +180,7 @@
   .lock { position:fixed; inset:0; background:rgba(20,30,40,.65); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
   .lock-box { background:var(--card); padding:20px; border-radius:12px; width:100%; max-width:380px; display:flex; flex-direction:column; gap:10px; }
   .lock-box h2 { margin:0; }
+  html { scroll-padding-top: 90px; }
   .subtabs { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 14px; }
   .subtabs button { background:var(--card); color:var(--accent); border:1px solid var(--accent); padding:8px 14px; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; }
   .subtabs button.active { background:var(--accent); color:#fff; font-weight:600; }
@@ -385,6 +386,9 @@
       <label data-engine-field="electric hybrid">Заряд батареи в записи по умолчанию
         <select name="defaultElecUnit"><option value="l">кВт·ч</option><option value="pct">проценты (%)</option></select>
       </label>
+      <label data-engine-field="fuel hybrid">Марка ГСМ по умолчанию
+        <select name="defaultFuelGrade"></select>
+      </label>
       <label style="grid-column:1/-1;">Ссылка на логотип (необязательно, если марки нет в каталоге)<input type="url" name="logoUrl" placeholder="https://…/logo.png"></label>
       <div style="grid-column:1/-1; display:flex; gap:10px; align-items:center;">
         <span id="brandPreview" class="logo nologo" data-l="?"></span>
@@ -456,6 +460,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=18"></script>
+<script src="js/app.js?v=19"></script>
 </body>
 </html>
