@@ -11,7 +11,9 @@
 
   // ---------- Хранение ----------
   function emptyState() {
-    return { version: 1, updatedAt: new Date().toISOString(), settings: { fuelPrice: 315, elecPrice: 69 }, events: [], repairs: [] };
+    // Пустой журнал имеет самую раннюю дату: облачная версия всегда важнее пустой локальной,
+    // иначе пустой журнал перезаписал бы данные в OneDrive.
+    return { version: 1, updatedAt: '1970-01-01T00:00:00.000Z', settings: { fuelPrice: 315, elecPrice: 69 }, events: [], repairs: [] };
   }
   function load() {
     try {
