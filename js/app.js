@@ -458,6 +458,8 @@
     $('gradeField').classList.toggle('hidden', !takesGrade(c.engine));
     fillGradeSelect(d.fuelGrade || '');
     // Редактирование: значения хранятся в литрах/кВт·ч. Новая запись: единица по умолчанию из машины.
+    f.fuelAmtUnit.value = 'sum';
+    f.elecAmtUnit.value = 'sum';
     f.fuelUnit.value = ev ? 'l' : (c.defaultFuelUnit || 'l');
     f.elecUnit.value = ev ? 'l' : (c.defaultElecUnit || 'l');
     f.fuelLeftBefore.value = d.fuelLeftBefore ?? '';
@@ -491,10 +493,12 @@
       alert('Пробег не может быть меньше стартового (' + c.startOdometer + ' км).');
       return;
     }
-    let fuelLeft, elecLeft;
+    let fuelLeft, elecLeft, fuelSum, elecSum;
     try {
       fuelLeft = remainToStored(f.fuelLeftBefore.value, f.fuelUnit.value, c.tankVolume, 'бака');
       elecLeft = remainToStored(f.elecLeftBefore.value, f.elecUnit.value, c.batteryKwh, 'батареи');
+      fuelSum = amountToSum(f.fuelSum.value, f.fuelAmtUnit.value, Number(f.fuelPrice.value), 'топлива');
+      elecSum = amountToSum(f.elecSum.value, f.elecAmtUnit.value, Number(f.elecPrice.value), 'электричества');
     } catch (err) {
       alert(err.message);
       return;
@@ -504,10 +508,10 @@
       date: f.date.value,
       odometer: odo,
       station: f.station.value.trim(),
-      fuelSum: Number(f.fuelSum.value) || 0,
+      fuelSum,
       fuelPrice: Number(f.fuelPrice.value) || 0,
       fuelLeftBefore: fuelLeft,
-      elecSum: Number(f.elecSum.value) || 0,
+      elecSum,
       elecPrice: Number(f.elecPrice.value) || 0,
       elecLeftBefore: elecLeft,
       fuelGrade: takesGrade(c.engine) && f.fuelGrade.value ? f.fuelGrade.value : null,
@@ -555,6 +559,35 @@
   ['fuelLeftBefore', 'elecLeftBefore', 'fuelUnit', 'elecUnit'].forEach((name) => {
     $('eventForm')[name].addEventListener('input', updateUnitHints);
     $('eventForm')[name].addEventListener('change', updateUnitHints);
+  });
+
+  // ---------- Заправка: тенге или литры/кВт·ч ----------
+  // В тенге — как было. В литрах/кВт·ч — сумма = количество × цена из этой же записи.
+  function amountToSum(text, unit, price, what) {
+    const raw = String(text == null ? '' : text).trim().replace(',', '.');
+    if (raw === '') return 0;
+    const v = Number(raw);
+    if (!Number.isFinite(v) || v < 0) throw new Error('Сумма или объём должны быть неотрицательными числами');
+    if (unit !== 'l') return Math.round(v * 100) / 100;
+    if (!(price > 0)) throw new Error('Укажите цену ' + what + ', чтобы пересчитать литры в сумму');
+    return Math.round(v * price * 100) / 100;
+  }
+
+  function updateAmountHints() {
+    const f = $('eventForm');
+    [['fuelSum', 'fuelAmtUnit', 'fuelPrice', 'топлива', 'тг', 'л'], ['elecSum', 'elecAmtUnit', 'elecPrice', 'электричества', 'тг', 'кВт·ч']]
+      .forEach(([field, unitField, priceField, what]) => {
+        const hint = document.querySelector(`[data-hint="${field}"]`);
+        if (!hint) return;
+        if (f[unitField].value !== 'l' || !f[field].value) { hint.textContent = ''; return; }
+        try {
+          hint.textContent = '= ' + fmt(amountToSum(f[field].value, 'l', Number(f[priceField].value), what), 2) + ' тг';
+        } catch (e) { hint.textContent = e.message; }
+      });
+  }
+  ['fuelSum', 'elecSum', 'fuelAmtUnit', 'elecAmtUnit', 'fuelPrice', 'elecPrice'].forEach((name) => {
+    $('eventForm')[name].addEventListener('input', updateAmountHints);
+    $('eventForm')[name].addEventListener('change', updateAmountHints);
   });
 
   // ---------- Подвкладки журнала ----------

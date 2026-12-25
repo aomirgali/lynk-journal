@@ -258,7 +258,13 @@
             <div id="stationList" class="combo-list hidden" role="listbox"></div>
           </span>
         </label>
-        <label data-engine-field="fuel hybrid">Сумма заправки, тг<input type="number" name="fuelSum" step="0.01" min="0" value="0"></label>
+        <label data-engine-field="fuel hybrid">Заправка
+          <span class="unitRow">
+            <input type="number" name="fuelSum" step="0.001" min="0" value="0" inputmode="decimal">
+            <select name="fuelAmtUnit" aria-label="Единица заправки"><option value="sum">тг</option><option value="l">л</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="fuelSum"></span>
+        </label>
         <label data-engine-field="fuel hybrid">Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
         <label id="gradeField">Марка бензина<select name="fuelGrade"></select></label>
         <label data-engine-field="fuel hybrid">Остаток топлива до заправки
@@ -268,7 +274,13 @@
           </span>
           <span class="hint unitHint" data-hint="fuelLeftBefore"></span>
         </label>
-        <label data-engine-field="electric hybrid">Сумма зарядки, тг<input type="number" name="elecSum" step="0.01" min="0" value="0"></label>
+        <label data-engine-field="electric hybrid">Зарядка
+          <span class="unitRow">
+            <input type="number" name="elecSum" step="0.001" min="0" value="0" inputmode="decimal">
+            <select name="elecAmtUnit" aria-label="Единица зарядки"><option value="sum">тг</option><option value="l">кВт·ч</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="elecSum"></span>
+        </label>
         <label data-engine-field="electric hybrid">Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
         <label data-engine-field="electric hybrid">Заряд батареи до зарядки
           <span class="unitRow">
@@ -444,6 +456,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=17"></script>
+<script src="js/app.js?v=18"></script>
 </body>
 </html>
