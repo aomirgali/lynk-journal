@@ -135,13 +135,14 @@
     if (empty) { $('eventsTable').innerHTML = ''; $('segmentsTable').innerHTML = ''; return; }
     const list = C.sortEvents(c.events).slice().reverse();
     $('eventsTable').innerHTML = `<tr>
-      <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th>
+      <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th><th class="l grade">Марка бензина</th>
       <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Ост. топл., л до</th>
       <th class="elec">Электро, тг</th><th class="elec">Цена, тг/кВт·ч</th><th class="elec">Заряд, кВт·ч до</th><th></th></tr>` +
       list.map((e) => `<tr>
         <td class="l">${fmtDate(e.date)}</td>
         <td>${fmt(+e.odometer)}</td>
         <td class="l">${esc(e.station)}</td>
+        <td class="l grade">${e.fuelGrade ? esc(e.fuelGrade) : '—'}</td>
         <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum) : '—'}</td>
         <td class="fuel">${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
         <td class="fuel">${fmt(+e.fuelLeftBefore, 2)}</td>
