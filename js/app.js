@@ -150,7 +150,8 @@
         <td class="elec">${fmt(+e.elecLeftBefore, 2)}</td>
         <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
-    $('stations').innerHTML = state.stations.map((s) => `<option value="${esc(s)}">`).join('');
+    const ranked = placeUsage();
+    $('stations').innerHTML = ranked.order.map((s) => `<option value="${esc(s)}">`).join('');
 
     const segs = C.computeSegments(c.events, c.engine).slice().reverse();
     $('segmentsTable').innerHTML = `<tr>
@@ -709,6 +710,27 @@
   }
 
   // ---------- Места заправки (список в настройках) ----------
+  // Частота мест по всем машинам. Порядок для списка выбора: сначала 10 самых частых
+  // (по числу записей), затем все остальные места по алфавиту.
+  function placeUsage() {
+    const count = new Map();   // ключ — в нижнем регистре
+    state.cars.forEach((c) => c.events.forEach((e) => {
+      const name = String(e.station || '').trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+      const cur = count.get(key) || { name, n: 0 };
+      cur.n += 1;
+      count.set(key, cur);
+    }));
+    const used = [...count.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ru'));
+    const top = used.slice(0, 10);
+    const topKeys = new Set(top.map((u) => u.name.toLowerCase()));
+    const rest = state.stations
+      .filter((x) => !topKeys.has(x.toLowerCase()))
+      .sort((a, b) => a.localeCompare(b, 'ru'));
+    return { order: [...top.map((u) => u.name), ...rest] };
+  }
+
   function renderStations() {
     const box = $('stationsList');
     if (!state.stations.length) { box.innerHTML = '<p class="hint">Список пуст. Добавьте места или введите их в форме заправки.</p>'; return; }
