@@ -1,28 +1,55 @@
 (function () {
   'use strict';
 
-  const KEY = 'lynk-journal-v1';
+  const KEY = 'lynk-journal-v2';
+  const OLD_KEY = 'lynk-journal-v1';
+  const EPOCH = '1970-01-01T00:00:00.000Z';
   const C = window.FuelCalc;
   const S = window.JournalSync;
+  const ENGINES = C.ENGINES;
   const $ = (id) => document.getElementById(id);
+  const $$ = (sel) => document.querySelectorAll(sel);
 
   let state = load();
   let syncTimer = null;
 
-  // ---------- Хранение ----------
+  // ---------- Модель и миграция ----------
   function emptyState() {
-    // Пустой журнал имеет самую раннюю дату: облачная версия всегда важнее пустой локальной,
-    // иначе пустой журнал перезаписал бы данные в OneDrive.
-    return { version: 1, updatedAt: '1970-01-01T00:00:00.000Z', settings: { fuelPrice: 315, elecPrice: 69 }, events: [], repairs: [] };
+    // Пустое состояние имеет самую раннюю дату: облачная версия всегда важнее пустой локальной.
+    return { version: 2, updatedAt: EPOCH, activeCarId: null, cars: [] };
   }
+
+  /** Приводит данные к версии 2. Версия 1 — одна машина (LynkCo 08, гибрид). */
+  function migrate(data) {
+    if (!data || typeof data !== 'object') return null;
+    if (data.version === 2 && Array.isArray(data.cars)) return data;
+    if (Array.isArray(data.events)) {
+      const odos = data.events.map((e) => Number(e.odometer)).filter((n) => n > 0);
+      const car = {
+        id: 'car-1', make: 'Lynk & Co', model: '08', year: null, engine: 'hybrid',
+        startOdometer: odos.length ? Math.min(...odos) : 0,
+        settings: data.settings || { fuelPrice: 315, elecPrice: 69 },
+        events: data.events, repairs: data.repairs || [],
+      };
+      return { version: 2, updatedAt: data.updatedAt || EPOCH, activeCarId: car.id, cars: [car] };
+    }
+    return null;
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      return raw ? JSON.parse(raw) : emptyState();
-    } catch (e) {
-      return emptyState();
-    }
+      if (raw) return migrate(JSON.parse(raw)) || emptyState();
+      const old = localStorage.getItem(OLD_KEY);
+      if (old) return migrate(JSON.parse(old)) || emptyState();
+    } catch (e) { /* пусто */ }
+    return emptyState();
   }
+
+  function car() {
+    return state.cars.find((c) => c.id === state.activeCarId) || state.cars[0] || null;
+  }
+
   function save(message) {
     state.updatedAt = new Date().toISOString();
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -30,8 +57,10 @@
     scheduleCloudSave();
     if (message) setStatus(message);
   }
+
   function setStatus(text) { $('status').textContent = text || ''; }
 
+  // ---------- Облако ----------
   function scheduleCloudSave() {
     if (!S.connected) return;
     clearTimeout(syncTimer);
@@ -42,8 +71,8 @@
     if (!S.connected) { setStatus('OneDrive не подключён'); return; }
     try {
       setStatus('Синхронизация…');
-      const remote = await S.download();
-      if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
+      const remote = migrate(await S.download());
+      if (remote && remote.updatedAt > state.updatedAt) {
         state = remote;
         localStorage.setItem(KEY, JSON.stringify(state));
         render();
@@ -61,63 +90,61 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtDate = (iso) => iso ? iso.split('-').reverse().join('.') : '—';
   const uid = (p) => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const ymd = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const carName = (c) => [c.make, c.model, c.year].filter(Boolean).join(' ');
 
   // ---------- Журнал ----------
-  function renderEvents() {
-    const list = C.sortEvents(state.events).slice().reverse();
-    const head = `<tr>
+  function renderJournal() {
+    const c = car();
+    const empty = !c;
+    $('noCar').classList.toggle('hidden', !empty);
+    $('journalBody').classList.toggle('hidden', empty);
+    if (empty) return;
+    const list = C.sortEvents(c.events).slice().reverse();
+    $('eventsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th>
-      <th>Топливо, тг</th><th>Цена, тг/л</th><th>Ост. топл., л до</th>
-      <th>Электро, тг</th><th>Цена, тг/кВт·ч</th><th>Заряд, кВт·ч до</th><th></th></tr>`;
-    const rows = list.map((e) => `<tr>
-      <td class="l">${fmtDate(e.date)}</td>
-      <td>${fmt(+e.odometer)}</td>
-      <td class="l">${esc(e.station)}</td>
-      <td>${e.fuelSum ? fmt(+e.fuelSum) : '—'}</td>
-      <td>${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
-      <td>${fmt(+e.fuelLeftBefore, 2)}</td>
-      <td>${e.elecSum ? fmt(+e.elecSum) : '—'}</td>
-      <td>${e.elecPrice ? fmt(+e.elecPrice, 2) : '—'}</td>
-      <td>${fmt(+e.elecLeftBefore, 2)}</td>
-      <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
-          <button class="btn small danger" data-del="${e.id}">×</button></td>
-    </tr>`).join('');
-    $('eventsTable').innerHTML = head + rows;
-    const stations = [...new Set(state.events.map((e) => e.station).filter(Boolean))];
+      <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Ост. топл., л до</th>
+      <th class="elec">Электро, тг</th><th class="elec">Цена, тг/кВт·ч</th><th class="elec">Заряд, кВт·ч до</th><th></th></tr>` +
+      list.map((e) => `<tr>
+        <td class="l">${fmtDate(e.date)}</td>
+        <td>${fmt(+e.odometer)}</td>
+        <td class="l">${esc(e.station)}</td>
+        <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum) : '—'}</td>
+        <td class="fuel">${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
+        <td class="fuel">${fmt(+e.fuelLeftBefore, 2)}</td>
+        <td class="elec">${e.elecSum ? fmt(+e.elecSum) : '—'}</td>
+        <td class="elec">${e.elecPrice ? fmt(+e.elecPrice, 2) : '—'}</td>
+        <td class="elec">${fmt(+e.elecLeftBefore, 2)}</td>
+        <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
+            <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
+    const stations = [...new Set(c.events.map((e) => e.station).filter(Boolean))];
     $('stations').innerHTML = stations.map((s) => `<option value="${esc(s)}">`).join('');
-  }
 
-  function renderSegments() {
-    const segs = C.computeSegments(state.events).slice().reverse();
-    const head = `<tr>
+    const segs = C.computeSegments(c.events, c.engine).slice().reverse();
+    $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период</th><th class="l">Место</th><th>Пробег, км</th>
-      <th>Топливо, л</th><th>Заряд, кВт·ч</th>
-      <th>Заряд в л (эквив.)</th><th>л/100 км с электро</th><th>л/100 км топливо</th>
-      <th>кВт·ч/100 км</th><th>Расход, тг/км</th><th class="l">Статус</th></tr>`;
-    const rows = segs.map((s) => {
-      const cls = s.valid ? '' : 'bad';
-      const status = s.valid
-        ? '<span class="pill">учтён</span>'
-        : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`;
-      return `<tr class="${cls}">
+      <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд в л (эквив.)</th>
+      <th class="fuel">Расход, л/100 км</th><th class="hyb">л/100 км топливо</th><th class="elec">кВт·ч/100 км</th>
+      <th class="fuel elec">Расход, тг/км</th><th class="l">Статус</th></tr>` +
+      segs.map((s) => `<tr class="${s.valid ? '' : 'bad'}">
         <td class="l">${fmtDate(s.fromDate)} → ${fmtDate(s.toDate)}</td>
         <td class="l">${esc(s.station)}</td>
         <td>${fmt(s.km)}</td>
-        <td>${fmt(s.fuelL, 2)}</td>
-        <td>${fmt(s.elecKwh, 2)}</td>
-        <td>${fmt(s.elecLiters, 2)}</td>
-        <td>${fmt(s.litersPer100, 2)}</td>
-        <td>${fmt(s.fuelPer100, 2)}</td>
-        <td>${fmt(s.kwhPer100, 2)}</td>
-        <td>${fmt(s.tengePerKm, 2)}</td>
-        <td class="l">${status}</td></tr>`;
-    }).join('');
-    $('segmentsTable').innerHTML = head + rows;
+        <td class="fuel">${fmt(s.fuelL, 2)}</td>
+        <td class="elec">${fmt(s.elecKwh, 2)}</td>
+        <td class="hyb">${fmt(s.elecLiters, 2)}</td>
+        <td class="fuel">${fmt(s.litersPer100, 2)}</td>
+        <td class="hyb">${fmt(s.fuelPer100, 2)}</td>
+        <td class="elec">${fmt(s.kwhPer100, 2)}</td>
+        <td class="fuel elec">${fmt(s.tengePerKm, 2)}</td>
+        <td class="l">${s.valid ? '<span class="pill">учтён</span>' : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`}</td></tr>`).join('');
   }
 
   // ---------- Ремонты ----------
   function renderRepairs() {
-    const list = state.repairs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const c = car();
+    if (!c) { $('repairsTable').innerHTML = ''; return; }
+    const list = c.repairs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const total = list.reduce((s, r) => s + (+r.cost || 0), 0);
     $('repairsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th class="l">Работа / запчасть</th><th>Стоимость, тг</th>
@@ -133,71 +160,188 @@
       `<tr><th class="l">Итого</th><th></th><th>${fmt(total)}</th><th></th><th></th><th></th></tr>`;
   }
 
-  // ---------- Итоги ----------
+  // ---------- Итоги (за всё время или за период) ----------
   function renderTotals() {
-    const segs = C.computeSegments(state.events);
-    const t = C.totals(state.events, state.repairs, segs);
+    const c = car();
+    if (!c) { $('cards').innerHTML = ''; $('totalsNote').textContent = ''; $('totalsTable').innerHTML = ''; return; }
+    const from = $('totFrom').value || null;
+    const to = $('totTo').value || null;
+    const events = C.inPeriod(c.events, from, to);
+    const repairs = c.repairs.filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
+    const t = C.totals(events, repairs, c.engine, c.startOdometer);
+    const eng = c.engine;
     const card = (label, value, unit, hero) => `<div class="card ${hero ? 'hero' : ''}">
       <div class="label">${label}</div><div class="value">${value}</div><div class="unit">${unit}</div></div>`;
-    $('cards').innerHTML = [
-      card('Фактические затраты на км', fmt(t.costPerKm, 2), 'тг/км: топливо + электро + ремонты', true),
-      card('Расход с учётом электро', fmt(t.litersPer100, 2), 'л/100 км (заряд переведён в литры по цене)', true),
-      card('Расход только топливо', fmt(t.fuelPer100, 2), 'л/100 км'),
-      card('Расход электро', fmt(t.kwhPer100, 2), 'кВт·ч/100 км'),
-      card('Пробег', fmt(t.odoSpan), 'км по одометру'),
-      card('Топливо оплачено', fmt(t.paidFuel), 'тг'),
-      card('Электро оплачено', fmt(t.paidElec), 'тг'),
-      card('Ремонты и запчасти', fmt(t.paidRepairs), 'тг'),
-      card('Топливо / электро / ремонт на км', fmt(t.fuelPaidPerKm, 2) + ' / ' + fmt(t.repairsPerKm, 2), 'тг/км (топливо+электро / ремонты)'),
-    ].join('');
-    $('totalsNote').innerHTML = t.invalidSegments
-      ? `Учтено отрезков: ${segs.length - t.invalidSegments} из ${segs.length}. ${t.invalidSegments} отрезок(ов) с ошибкой ввода (отрицательный расход) исключены из расхода. Проверьте остатки в журнале.`
-      : `Все отрезки (${segs.length}) учтены в расходе. Фактические затраты делятся на весь пробег по одометру.`;
-    $('totalsTable').innerHTML = `<tr><th class="l">Показатель</th><th class="l">Как считается</th><th>Значение</th></tr>` + [
-      ['Расход, л/100 км с электро', 'литры топлива + заряд (кВт·ч × цена кВт·ч / цена топлива), на пробег отрезков', fmt(t.litersPer100, 2)],
-      ['Фактические затраты, тг/км', '(оплачено топливо + электро + ремонты) / пробег по одометру', fmt(t.costPerKm, 2)],
-      ['Расчётные затраты по расходу, тг/км', 'израсходованные литры × цена + кВт·ч × цена (без ремонтов)', fmt(t.consumedPerKm, 2)],
-      ['Израсходовано топлива, л', 'сумма отрезков без ошибок', fmt(t.fuelL, 2)],
-      ['Израсходовано заряда, кВт·ч', 'сумма отрезков без ошибок', fmt(t.elecKwh, 2)],
-    ].map((r) => `<tr><td class="l">${r[0]}</td><td class="l">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+    let consumption;
+    if (eng === 'electric') consumption = card('Расход электро', fmt(t.kwhPer100, 2), 'кВт·ч/100 км', true);
+    else if (eng === 'hybrid') consumption = card('Расход с учётом электро', fmt(t.litersPer100, 2), 'л/100 км (заряд переведён в литры)', true);
+    else consumption = card('Расход топлива', fmt(t.litersPer100, 2), 'л/100 км', true);
+
+    const cards = [
+      card('Фактические затраты на км', fmt(t.costPerKm, 2), 'тг/км: оплаты + ремонты', true),
+      consumption,
+      card('Пробег за период', fmt(t.odoSpan), 'км по одометру'),
+    ];
+    if (t.sinceStart !== null && !from && !to) cards.push(card('Пробег с начала учёта', fmt(t.sinceStart), 'км от стартового пробега ' + fmt(c.startOdometer)));
+    if (eng !== 'electric') cards.push(card('Топливо оплачено', fmt(t.paidFuel), 'тг'));
+    if (eng !== 'petrol' && eng !== 'diesel') cards.push(card('Электро оплачено', fmt(t.paidElec), 'тг'));
+    cards.push(card('Ремонты и запчасти', fmt(t.paidRepairs), 'тг'));
+    if (eng === 'hybrid') cards.push(card('Расход только топливо', fmt(t.fuelPer100, 2), 'л/100 км'));
+    if (eng === 'hybrid') cards.push(card('Расход только электро', fmt(t.kwhPer100, 2), 'кВт·ч/100 км'));
+    $('cards').innerHTML = cards.join('');
+
+    const periodNote = from || to
+      ? `Период: ${from ? fmtDate(from) : 'с начала'} — ${to ? fmtDate(to) : 'сегодня'}. Средний расход считается по отрезкам между записями внутри периода.`
+      : 'Итоги за всё время. Задайте даты, чтобы посчитать средний расход за период.';
+    const errNote = t.invalidSegments
+      ? ` Учтено отрезков: ${t.segmentCount - t.invalidSegments} из ${t.segmentCount}; ${t.invalidSegments} с ошибкой ввода исключены.`
+      : '';
+    $('totalsNote').textContent = periodNote + errNote;
+
+    const rows = [
+      ['Фактические затраты, тг/км', '(оплаченные топливо + электро + ремонты) / пробег по одометру', fmt(t.costPerKm, 2)],
+      ['Расчётные затраты по расходу, тг/км', 'израсходованные топливо и заряд × цены (без ремонтов)', fmt(t.consumedPerKm, 2)],
+    ];
+    if (eng !== 'electric') rows.push(['Израсходовано топлива, л', 'сумма отрезков без ошибок', fmt(t.fuelL, 2)]);
+    if (eng !== 'petrol' && eng !== 'diesel') rows.push(['Израсходовано заряда, кВт·ч', 'сумма отрезков без ошибок', fmt(t.elecKwh, 2)]);
+    if (eng === 'hybrid') rows.unshift(['Расход, л/100 км с электро', 'литры + заряд (кВт·ч × цена кВт·ч / цена топлива), на пробег отрезков', fmt(t.litersPer100, 2)]);
+    $('totalsTable').innerHTML = `<tr><th class="l">Показатель</th><th class="l">Как считается</th><th>Значение</th></tr>` +
+      rows.map((r) => `<tr><td class="l">${r[0]}</td><td class="l">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
   }
 
-  function render() {
-    renderEvents();
-    renderSegments();
-    renderRepairs();
-    renderTotals();
-    renderStorage();
+  // ---------- График ----------
+  const METRICS = {
+    litersPer100: { label: 'л/100 км', engines: ['petrol', 'diesel', 'hybrid'] },
+    kwhPer100: { label: 'кВт·ч/100 км', engines: ['electric', 'hybrid'] },
+    tengePerKm: { label: 'тг/км', engines: ['petrol', 'diesel', 'electric', 'hybrid'] },
+  };
+
+  function renderChartControls() {
+    const c = car();
+    const sel = $('chartMetric');
+    const current = sel.value;
+    const options = c ? Object.keys(METRICS).filter((k) => METRICS[k].engines.includes(c.engine)) : [];
+    sel.innerHTML = options.map((k) => `<option value="${k}">${METRICS[k].label}</option>`).join('');
+    if (options.includes(current)) sel.value = current;
   }
 
-  function renderStorage() {
-    const cfgOk = S.isConfigured();
-    $('storageInfo').textContent = S.connected
-      ? `Подключено к OneDrive: ${S.account}. Данные сохраняются в файл ${window.APP_CONFIG.fileName} в папке приложения.`
-      : cfgOk
-        ? 'OneDrive не подключён. Данные пока хранятся только в этом браузере.'
-        : 'OneDrive ещё не настроен (нет clientId в js/config.js). Данные хранятся в этом браузере; используйте «Скачать копию».';
-    $('btnConnect').classList.toggle('hidden', !cfgOk || S.connected);
-    $('btnSyncNow').classList.toggle('hidden', !S.connected);
-    $('btnDisconnect').classList.toggle('hidden', !S.connected);
+  function renderChart() {
+    renderChartControls();
+    const c = car();
+    const svg = $('chartSvg');
+    if (!c || !$('chartMetric').value) { svg.innerHTML = ''; $('chartInfo').textContent = 'Добавьте машину, чтобы видеть график.'; return; }
+    const metric = $('chartMetric').value;
+    const from = $('chartFrom').value || null;
+    const to = $('chartTo').value || null;
+    const events = C.inPeriod(c.events, from, to);
+    const segs = C.computeSegments(events, c.engine);
+    const pts = C.series(segs, metric);
+    const label = METRICS[metric].label;
+
+    if (!pts.length) {
+      svg.innerHTML = '';
+      $('chartInfo').textContent = 'За выбранный период нет отрезков для графика: нужно минимум две записи.';
+      return;
+    }
+    const avg = pts.reduce((s, p) => s + p.value, 0) / pts.length;
+    const kmSum = pts.reduce((s, p) => s + p.km, 0);
+    const best = Math.min(...pts.map((p) => p.value));
+    const worst = Math.max(...pts.map((p) => p.value));
+    $('chartInfo').textContent = `Отрезков: ${pts.length} (${fmt(kmSum)} км). Среднее: ${fmt(avg, 2)} ${label}. Лучший: ${fmt(best, 2)}, худший: ${fmt(worst, 2)}.`;
+
+    const W = 900, H = 360, PL = 56, PR = 20, PT = 20, PB = 48;
+    const times = pts.map((p) => Date.parse(p.date + 'T00:00:00Z'));
+    let tMin = Math.min(...times), tMax = Math.max(...times);
+    if (tMin === tMax) { tMin -= 86400000; tMax += 86400000; }
+    let vMin = Math.min(...pts.map((p) => p.value)), vMax = Math.max(...pts.map((p) => p.value));
+    const pad = (vMax - vMin) * 0.1 || 1;
+    vMin = Math.max(0, vMin - pad); vMax = vMax + pad;
+    const x = (t) => PL + ((t - tMin) / (tMax - tMin)) * (W - PL - PR);
+    const y = (v) => H - PB - ((v - vMin) / (vMax - vMin)) * (H - PT - PB);
+
+    let g = '';
+    for (let i = 0; i <= 4; i++) {
+      const v = vMin + ((vMax - vMin) * i) / 4;
+      g += `<line x1="${PL}" x2="${W - PR}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`;
+      g += `<text x="${PL - 8}" y="${y(v) + 4}" text-anchor="end" class="axis">${fmt(v, 1)}</text>`;
+    }
+    const tickN = Math.min(6, pts.length);
+    for (let i = 0; i < tickN; i++) {
+      const t = tMin + ((tMax - tMin) * i) / Math.max(1, tickN - 1);
+      const d = new Date(t).toISOString().slice(0, 10);
+      g += `<text x="${x(t)}" y="${H - PB + 20}" text-anchor="middle" class="axis">${fmtDate(d)}</text>`;
+    }
+    const line = pts.map((p, i) => `${x(times[i])},${y(p.value)}`).join(' ');
+    const dots = pts.map((p, i) => `<circle cx="${x(times[i])}" cy="${y(p.value)}" r="4" class="dot"><title>${fmtDate(p.date)}: ${fmt(p.value, 2)} ${label} (${fmt(p.km)} км)</title></circle>`).join('');
+    g += `<line x1="${PL}" x2="${W - PR}" y1="${y(avg)}" y2="${y(avg)}" class="avg"/>`;
+    g += `<text x="${W - PR}" y="${y(avg) - 6}" text-anchor="end" class="axis">среднее ${fmt(avg, 2)}</text>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = g + `<polyline points="${line}" class="series"/>` + dots;
   }
 
-  // ---------- Формы ----------
+  // ---------- Машины ----------
+  function renderCars() {
+    $('carsTable').innerHTML = `<tr><th class="l">Машина</th><th class="l">Двигатель</th><th>Год</th><th>Стартовый пробег, км</th><th>Записей</th><th></th></tr>` +
+      state.cars.map((c) => `<tr>
+        <td class="l">${esc(carName(c))}${c.id === state.activeCarId ? ' <span class="pill">активна</span>' : ''}</td>
+        <td class="l">${ENGINES[c.engine] || c.engine}</td>
+        <td>${c.year || '—'}</td>
+        <td>${fmt(+c.startOdometer)}</td>
+        <td>${c.events.length}</td>
+        <td><button class="btn small ghost" data-cactive="${c.id}">Выбрать</button>
+            <button class="btn small ghost" data-cedit="${c.id}">Изм.</button>
+            <button class="btn small danger" data-cdel="${c.id}">×</button></td></tr>`).join('');
+    const sel = $('carSelect');
+    sel.innerHTML = state.cars.map((c) => `<option value="${c.id}">${esc(carName(c))}</option>`).join('');
+    if (state.activeCarId) sel.value = state.activeCarId;
+    sel.classList.toggle('hidden', !state.cars.length);
+  }
+
+  function engineFieldsVisibility(engine, form) {
+    form.querySelectorAll('[data-engine-field]').forEach((el) => {
+      const kinds = el.dataset.engineField.split(' ');
+      const show = kinds.includes(engine === 'hybrid' ? 'hybrid' : engine === 'electric' ? 'electric' : 'fuel');
+      el.classList.toggle('hidden', !show);
+    });
+  }
+
+  function openCarForm(c) {
+    const f = $('carForm');
+    f.reset();
+    f.classList.remove('hidden');
+    const d = c || { engine: 'hybrid', settings: {} };
+    f.id.value = c ? c.id : '';
+    f.make.value = d.make || '';
+    f.model.value = d.model || '';
+    f.year.value = d.year || '';
+    f.engine.value = d.engine || 'hybrid';
+    f.startOdometer.value = c ? c.startOdometer : '';
+    f.fuelPrice.value = (d.settings && d.settings.fuelPrice) || '';
+    f.elecPrice.value = (d.settings && d.settings.elecPrice) || '';
+    engineFieldsVisibility(f.engine.value, f);
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- Формы записей ----------
   function openEventForm(ev) {
+    const c = car();
+    if (!c) return;
     const f = $('eventForm');
     f.reset();
     f.classList.remove('hidden');
-    const last = C.sortEvents(state.events).slice(-1)[0];
+    engineFieldsVisibility(c.engine, f);
+    const last = C.sortEvents(c.events).slice(-1)[0];
     const d = ev || {};
     f.id.value = d.id || '';
-    f.date.value = d.date || new Date().toISOString().slice(0, 10);
+    f.date.value = d.date || ymd(new Date());
     f.odometer.value = d.odometer ?? (last ? last.odometer : '');
     f.station.value = d.station || '';
     f.fuelSum.value = d.fuelSum ?? 0;
-    f.fuelPrice.value = d.fuelPrice ?? state.settings.fuelPrice;
+    f.fuelPrice.value = d.fuelPrice ?? c.settings.fuelPrice ?? '';
     f.fuelLeftBefore.value = d.fuelLeftBefore ?? '';
     f.elecSum.value = d.elecSum ?? 0;
-    f.elecPrice.value = d.elecPrice ?? state.settings.elecPrice;
+    f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
     f.elecLeftBefore.value = d.elecLeftBefore ?? '';
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -208,20 +352,28 @@
     f.classList.remove('hidden');
     const d = r || {};
     f.id.value = d.id || '';
-    f.date.value = d.date || new Date().toISOString().slice(0, 10);
+    f.date.value = d.date || ymd(new Date());
     f.item.value = d.item || '';
     f.cost.value = d.cost ?? '';
     f.odometer.value = d.odometer ?? '';
     f.note.value = d.note || '';
   }
 
+  // ---------- Обработчики форм ----------
   $('eventForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    const c = car();
+    if (!c) return;
     const f = e.target;
+    const odo = Number(f.odometer.value);
+    if (c.startOdometer && odo < Number(c.startOdometer)) {
+      alert('Пробег не может быть меньше стартового (' + c.startOdometer + ' км).');
+      return;
+    }
     const rec = {
       id: f.id.value || uid('ev'),
       date: f.date.value,
-      odometer: Number(f.odometer.value),
+      odometer: odo,
       station: f.station.value.trim(),
       fuelSum: Number(f.fuelSum.value) || 0,
       fuelPrice: Number(f.fuelPrice.value) || 0,
@@ -230,8 +382,8 @@
       elecPrice: Number(f.elecPrice.value) || 0,
       elecLeftBefore: Number(f.elecLeftBefore.value) || 0,
     };
-    const i = state.events.findIndex((x) => x.id === rec.id);
-    if (i >= 0) state.events[i] = rec; else state.events.push(rec);
+    const i = c.events.findIndex((x) => x.id === rec.id);
+    if (i >= 0) c.events[i] = rec; else c.events.push(rec);
     f.classList.add('hidden');
     save('Запись сохранена');
   });
@@ -240,6 +392,8 @@
 
   $('repairForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    const c = car();
+    if (!c) return;
     const f = e.target;
     const rec = {
       id: f.id.value || uid('rp'),
@@ -249,49 +403,112 @@
       odometer: f.odometer.value ? Number(f.odometer.value) : null,
       note: f.note.value.trim(),
     };
-    const i = state.repairs.findIndex((x) => x.id === rec.id);
-    if (i >= 0) state.repairs[i] = rec; else state.repairs.push(rec);
+    const i = c.repairs.findIndex((x) => x.id === rec.id);
+    if (i >= 0) c.repairs[i] = rec; else c.repairs.push(rec);
     f.classList.add('hidden');
     save('Ремонт сохранён');
   });
   $('btnCancelRepair').addEventListener('click', () => $('repairForm').classList.add('hidden'));
   $('btnNewRepair').addEventListener('click', () => openRepairForm(null));
 
-  $('settingsForm').addEventListener('submit', (e) => {
+  $('carForm').engine.addEventListener('change', (e) => engineFieldsVisibility(e.target.value, $('carForm')));
+  $('carForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    state.settings.fuelPrice = Number(e.target.fuelPrice.value) || 0;
-    state.settings.elecPrice = Number(e.target.elecPrice.value) || 0;
-    save('Настройки сохранены');
+    const f = e.target;
+    const existing = state.cars.find((x) => x.id === f.id.value);
+    const engine = f.engine.value;
+    const rec = {
+      id: existing ? existing.id : uid('car'),
+      make: f.make.value.trim(),
+      model: f.model.value.trim(),
+      year: f.year.value ? Number(f.year.value) : null,
+      engine,
+      startOdometer: Number(f.startOdometer.value) || 0,
+      settings: {
+        fuelPrice: C.usesFuel(engine) ? Number(f.fuelPrice.value) || 0 : 0,
+        elecPrice: C.usesElec(engine) ? Number(f.elecPrice.value) || 0 : 0,
+      },
+      events: existing ? existing.events : [],
+      repairs: existing ? existing.repairs : [],
+    };
+    if (existing) state.cars[state.cars.indexOf(existing)] = rec; else state.cars.push(rec);
+    if (!state.activeCarId || !existing) state.activeCarId = rec.id;
+    f.classList.add('hidden');
+    save('Машина сохранена');
   });
+  $('btnCancelCar').addEventListener('click', () => $('carForm').classList.add('hidden'));
+  $('btnNewCar').addEventListener('click', () => openCarForm(null));
+  $('carSelect').addEventListener('change', (e) => { state.activeCarId = e.target.value; save(); });
 
-  // Клики по таблицам (редактирование и удаление)
+  // Клики по таблицам
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.edit) openEventForm(state.events.find((x) => x.id === t.dataset.edit));
-    else if (t.dataset.del) {
-      if (confirm('Удалить запись?')) { state.events = state.events.filter((x) => x.id !== t.dataset.del); save('Запись удалена'); }
-    } else if (t.dataset.redit) openRepairForm(state.repairs.find((x) => x.id === t.dataset.redit));
-    else if (t.dataset.rdel) {
-      if (confirm('Удалить ремонт?')) { state.repairs = state.repairs.filter((x) => x.id !== t.dataset.rdel); save('Ремонт удалён'); }
+    const c = car();
+    if (t.dataset.edit && c) openEventForm(c.events.find((x) => x.id === t.dataset.edit));
+    else if (t.dataset.del && c) {
+      if (confirm('Удалить запись?')) { c.events = c.events.filter((x) => x.id !== t.dataset.del); save('Запись удалена'); }
+    } else if (t.dataset.redit && c) openRepairForm(c.repairs.find((x) => x.id === t.dataset.redit));
+    else if (t.dataset.rdel && c) {
+      if (confirm('Удалить ремонт?')) { c.repairs = c.repairs.filter((x) => x.id !== t.dataset.rdel); save('Ремонт удалён'); }
+    } else if (t.dataset.cactive) { state.activeCarId = t.dataset.cactive; save(); }
+    else if (t.dataset.cedit) openCarForm(state.cars.find((x) => x.id === t.dataset.cedit));
+    else if (t.dataset.cdel) {
+      const target = state.cars.find((x) => x.id === t.dataset.cdel);
+      if (target && confirm('Удалить машину «' + carName(target) + '» и все её записи и ремонты?')) {
+        state.cars = state.cars.filter((x) => x.id !== target.id);
+        state.activeCarId = state.cars[0] ? state.cars[0].id : null;
+        save('Машина удалена');
+      }
     }
   });
 
   // Вкладки
-  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('active', x === b));
-    document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + b.dataset.tab));
+  $$('nav button').forEach((b) => b.addEventListener('click', () => {
+    $$('nav button').forEach((x) => x.classList.toggle('active', x === b));
+    $$('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + b.dataset.tab));
+    if (b.dataset.tab === 'chart') renderChart();
   }));
 
+  // Период для итогов и графика
+  ['totFrom', 'totTo'].forEach((id) => $(id).addEventListener('change', renderTotals));
+  $('btnTotAll').addEventListener('click', () => { $('totFrom').value = ''; $('totTo').value = ''; renderTotals(); });
+  ['chartFrom', 'chartTo', 'chartMetric'].forEach((id) => $(id).addEventListener('change', renderChart));
+  $('btnChart30').addEventListener('click', () => setChartRange(30));
+  $('btnChartAll').addEventListener('click', () => {
+    const c = car();
+    const dates = c ? c.events.map((e) => e.date).sort() : [];
+    $('chartFrom').value = dates[0] || '';
+    $('chartTo').value = dates[dates.length - 1] || '';
+    renderChart();
+  });
+
+  function setChartRange(days) {
+    const to = new Date();
+    const from = new Date(to.getTime() - days * 86400000);
+    $('chartFrom').value = ymd(from);
+    $('chartTo').value = ymd(to);
+    renderChart();
+  }
+
   // ---------- Настройки / файлы ----------
-  $('settingsForm').fuelPrice.value = state.settings.fuelPrice;
-  $('settingsForm').elecPrice.value = state.settings.elecPrice;
+  function renderStorage() {
+    const cfgOk = S.isConfigured();
+    $('storageInfo').textContent = S.connected
+      ? `Подключено к OneDrive: ${S.account}. Данные сохраняются в файл ${window.APP_CONFIG.fileName} в папке приложения.`
+      : cfgOk
+        ? 'OneDrive не подключён. Данные пока хранятся только в этом браузере.'
+        : 'OneDrive не настроен. Данные хранятся в этом браузере; используйте «Скачать копию».';
+    $('btnConnect').classList.toggle('hidden', !cfgOk || S.connected);
+    $('btnSyncNow').classList.toggle('hidden', !S.connected);
+    $('btnDisconnect').classList.toggle('hidden', !S.connected);
+  }
 
   $('btnExport').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'lynk-journal-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = 'lynk-journal-' + ymd(new Date()) + '.json';
     a.click();
   });
 
@@ -299,11 +516,10 @@
     const file = e.target.files[0];
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
-      if (!Array.isArray(data.events)) throw new Error('нет списка events');
+      const data = migrate(JSON.parse(await file.text()));
+      if (!data) throw new Error('неизвестный формат');
       if (!confirm('Заменить текущие данные на содержимое файла?')) return;
       state = data;
-      state.repairs = state.repairs || [];
       save('Файл загружен');
     } catch (err) {
       alert('Не удалось прочитать файл: ' + err.message);
@@ -312,12 +528,13 @@
   });
 
   $('btnLoadSeed').addEventListener('click', async () => {
-    if (!confirm('Заменить текущие данные записями из таблицы Excel (95 заправок/зарядок, 7 ремонтов)?')) return;
+    if (!confirm('Заменить текущие данные записями из таблицы Excel (машина Lynk & Co 08, 95 записей, 7 ремонтов)?')) return;
     try {
       const res = await fetch('lynk-journal-import.json');
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      state = { ...emptyState(), ...data, updatedAt: new Date().toISOString() };
+      const data = migrate(await res.json());
+      if (!data) throw new Error('неизвестный формат');
+      state = data;
       save('Данные из Excel загружены');
     } catch (err) {
       alert('Не удалось загрузить файл с данными (' + err.message + '). Загрузите свой JSON-файл кнопкой «Загрузить JSON» или подключите OneDrive.');
@@ -328,8 +545,22 @@
   $('btnSyncNow').addEventListener('click', syncNow);
   $('btnDisconnect').addEventListener('click', () => { S.disconnect(); renderStorage(); setStatus('OneDrive отключён'); });
 
+  // ---------- Рендер ----------
+  function render() {
+    const c = car();
+    if (c && state.activeCarId !== c.id) state.activeCarId = c.id;
+    document.body.dataset.engine = c ? c.engine : 'hybrid';
+    renderCars();
+    renderJournal();
+    renderRepairs();
+    renderTotals();
+    renderChart();
+    renderStorage();
+  }
+
   // ---------- Старт ----------
   async function start() {
+    setChartRange(30);
     render();
     try {
       const info = await S.init();

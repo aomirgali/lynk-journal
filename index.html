@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1f3b57">
-<title>Журнал LynkCo 08</title>
+<title>Журнал авто</title>
 <style>
   :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7785; --accent:#1f6fb4; --ok:#1d8a4e; --bad:#c0392b; --line:#e2e7ee; }
   * { box-sizing: border-box; }
   body { margin:0; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
-  header { background:#1f3b57; color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; z-index:5; }
+  header { background:#1f3b57; color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; z-index:5; }
   header h1 { font-size:18px; margin:0; }
+  .head-left { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #carSelect { width:auto; min-width:200px; background:#fff; color:var(--ink); }
   nav { display:flex; gap:6px; flex-wrap:wrap; }
   nav button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-size:14px; }
   nav button.active { background:#fff; color:#1f3b57; font-weight:600; }
@@ -25,38 +27,53 @@
   h2 { font-size:17px; margin:20px 0 8px; }
   table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; font-size:14px; }
   th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-  th { background:#eef3f8; color:var(--muted); font-weight:600; font-size:12px; position:sticky; top:0; }
+  th { background:#eef3f8; color:var(--muted); font-weight:600; font-size:12px; }
   td.l, th.l { text-align:left; }
   tr.bad td { color:var(--bad); }
   .scroll { overflow-x:auto; border-radius:10px; }
-  .btn { background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .btn { background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-size:14px; display:inline-block; }
   .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
   .btn.danger { background:var(--bad); }
   .btn.small { padding:4px 8px; font-size:12px; }
   .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
-  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--line); }
+  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--line); margin-bottom:12px; }
   label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
   input, select { font:inherit; padding:8px; border:1px solid #c9d2dd; border-radius:8px; color:var(--ink); background:#fff; width:100%; }
+  .range { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:12px; }
+  .range label { min-width:160px; }
   .hint { font-size:12px; color:var(--muted); margin:6px 0 0; }
   .note { background:#fff8e1; border:1px solid #f0d988; padding:10px 12px; border-radius:10px; font-size:13px; margin:10px 0; }
-  .ok { color:var(--ok); } .bad-t { color:var(--bad); }
-  .hidden { display:none !important; }
+  .card-box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .chart-wrap { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; }
+  #chartSvg { width:100%; height:auto; display:block; }
+  #chartSvg .grid { stroke:#e8edf3; stroke-width:1; }
+  #chartSvg .axis { fill:var(--muted); font-size:12px; }
+  #chartSvg .series { fill:none; stroke:var(--accent); stroke-width:2.5; }
+  #chartSvg .dot { fill:var(--accent); }
+  #chartSvg .avg { stroke:var(--ok); stroke-width:1.5; stroke-dasharray:6 4; }
   .status { font-size:13px; color:#cfe0f2; }
   .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#eef3f8; color:var(--muted); }
   .pill.bad { background:#fde8e6; color:var(--bad); }
-  .pill.fuel { background:#e4f1ff; color:var(--accent); }
-  .pill.elec { background:#e6f8ec; color:var(--ok); }
-  .repair-form input { min-width:0; }
-  @media (max-width:640px) { .card .value { font-size:20px; } th,td { padding:6px; font-size:13px; } }
+  .hidden { display:none !important; }
+  /* Поля и колонки зависят от типа двигателя (data-engine на body) */
+  body[data-engine="petrol"] .elec, body[data-engine="diesel"] .elec,
+  body[data-engine="electric"] .fuel, body[data-engine="petrol"] .hyb,
+  body[data-engine="diesel"] .hyb, body[data-engine="electric"] .hyb { display:none !important; }
+  @media (max-width:640px) { .card .value { font-size:20px; } th,td { padding:6px; font-size:13px; } #carSelect { min-width:0; width:100%; } }
 </style>
 </head>
-<body>
+<body data-engine="hybrid">
 <header>
-  <h1>Журнал LynkCo 08</h1>
+  <div class="head-left">
+    <h1>Журнал авто</h1>
+    <select id="carSelect" class="hidden" aria-label="Машина"></select>
+  </div>
   <nav>
     <button data-tab="journal" class="active">Журнал</button>
     <button data-tab="repairs">Ремонты</button>
     <button data-tab="totals">Итоги</button>
+    <button data-tab="chart">График</button>
+    <button data-tab="cars">Машины</button>
     <button data-tab="settings">Настройки</button>
   </nav>
   <div class="status" id="status"></div>
@@ -65,34 +82,37 @@
 <main>
   <!-- ЖУРНАЛ -->
   <section id="tab-journal">
-    <div class="toolbar">
-      <button class="btn" id="btnNewEvent">+ Заправка / зарядка</button>
-      <span class="hint">Остатки вводятся ДО заправки или зарядки, как в таблице.</span>
-    </div>
-    <form id="eventForm" class="grid hidden">
-      <input type="hidden" name="id">
-      <label>Дата<input type="date" name="date" required></label>
-      <label>Пробег, км<input type="number" name="odometer" step="1" required></label>
-      <label>Место (АЗС / зарядка)<input type="text" name="station" list="stations"></label>
-      <datalist id="stations"></datalist>
-      <label>Сумма заправки, тг<input type="number" name="fuelSum" step="0.01" min="0" value="0"></label>
-      <label>Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
-      <label>Остаток топлива до заправки, л<input type="number" name="fuelLeftBefore" step="0.01" min="0"></label>
-      <label>Сумма зарядки, тг<input type="number" name="elecSum" step="0.01" min="0" value="0"></label>
-      <label>Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
-      <label>Заряд батареи до зарядки, кВт·ч<input type="number" name="elecLeftBefore" step="0.01" min="0"></label>
-      <div style="grid-column:1/-1; display:flex; gap:8px;">
-        <button class="btn" type="submit">Сохранить</button>
-        <button class="btn ghost" type="button" id="btnCancelEvent">Отмена</button>
+    <div id="noCar" class="note hidden">Добавьте машину во вкладке «Машины», чтобы вести журнал.</div>
+    <div id="journalBody">
+      <div class="toolbar">
+        <button class="btn" id="btnNewEvent">+ Заправка / зарядка</button>
+        <span class="hint">Остатки вводятся ДО заправки или зарядки.</span>
       </div>
-    </form>
+      <form id="eventForm" class="grid hidden">
+        <input type="hidden" name="id">
+        <label>Дата<input type="date" name="date" required></label>
+        <label>Пробег, км<input type="number" name="odometer" step="1" required></label>
+        <label>Место (АЗС / зарядка)<input type="text" name="station" list="stations"></label>
+        <datalist id="stations"></datalist>
+        <label data-engine-field="fuel hybrid">Сумма заправки, тг<input type="number" name="fuelSum" step="0.01" min="0" value="0"></label>
+        <label data-engine-field="fuel hybrid">Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
+        <label data-engine-field="fuel hybrid">Остаток топлива до заправки, л<input type="number" name="fuelLeftBefore" step="0.01" min="0"></label>
+        <label data-engine-field="electric hybrid">Сумма зарядки, тг<input type="number" name="elecSum" step="0.01" min="0" value="0"></label>
+        <label data-engine-field="electric hybrid">Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
+        <label data-engine-field="electric hybrid">Заряд батареи до зарядки, кВт·ч<input type="number" name="elecLeftBefore" step="0.01" min="0"></label>
+        <div style="grid-column:1/-1; display:flex; gap:8px;">
+          <button class="btn" type="submit">Сохранить</button>
+          <button class="btn ghost" type="button" id="btnCancelEvent">Отмена</button>
+        </div>
+      </form>
 
-    <h2>Заправки и зарядки</h2>
-    <div class="scroll"><table id="eventsTable"></table></div>
+      <h2>Заправки и зарядки</h2>
+      <div class="scroll"><table id="eventsTable"></table></div>
 
-    <h2>Отрезки между записями (расход)</h2>
-    <p class="hint">Отрезок — путь от одной записи до следующей. Расход считается по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
-    <div class="scroll"><table id="segmentsTable"></table></div>
+      <h2>Отрезки между записями (расход)</h2>
+      <p class="hint">Отрезок — путь от одной записи до следующей. Расход — по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
+      <div class="scroll"><table id="segmentsTable"></table></div>
+    </div>
   </section>
 
   <!-- РЕМОНТЫ -->
@@ -100,7 +120,7 @@
     <div class="toolbar">
       <button class="btn" id="btnNewRepair">+ Ремонт / запчасть</button>
     </div>
-    <form id="repairForm" class="grid repair-form hidden">
+    <form id="repairForm" class="grid hidden">
       <input type="hidden" name="id">
       <label>Дата<input type="date" name="date" required></label>
       <label>Работа / запчасть<input type="text" name="item" required></label>
@@ -117,23 +137,65 @@
 
   <!-- ИТОГИ -->
   <section id="tab-totals" class="hidden">
+    <div class="range">
+      <label>С даты<input type="date" id="totFrom"></label>
+      <label>По дату<input type="date" id="totTo"></label>
+      <button class="btn ghost" id="btnTotAll">За всё время</button>
+    </div>
     <div class="cards" id="cards"></div>
     <div class="note" id="totalsNote"></div>
     <h2>Что входит в расчёт</h2>
     <div class="scroll"><table id="totalsTable"></table></div>
   </section>
 
+  <!-- ГРАФИК -->
+  <section id="tab-chart" class="hidden">
+    <div class="range">
+      <label>Показатель<select id="chartMetric"></select></label>
+      <label>С даты<input type="date" id="chartFrom"></label>
+      <label>По дату<input type="date" id="chartTo"></label>
+      <button class="btn ghost" id="btnChart30">Последние 30 дней</button>
+      <button class="btn ghost" id="btnChartAll">Все записи</button>
+    </div>
+    <p class="hint" id="chartInfo"></p>
+    <div class="chart-wrap"><svg id="chartSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="График расхода"></svg></div>
+    <p class="hint">Каждая точка — отрезок между двумя записями; дата — конец отрезка. Наведите курсор, чтобы увидеть значение.</p>
+  </section>
+
+  <!-- МАШИНЫ -->
+  <section id="tab-cars" class="hidden">
+    <div class="toolbar">
+      <button class="btn" id="btnNewCar">+ Добавить машину</button>
+    </div>
+    <form id="carForm" class="grid hidden">
+      <input type="hidden" name="id">
+      <label>Марка<input type="text" name="make" required placeholder="Lynk & Co"></label>
+      <label>Модель<input type="text" name="model" required placeholder="08"></label>
+      <label>Год выпуска<input type="number" name="year" min="1950" max="2100" step="1"></label>
+      <label>Тип двигателя
+        <select name="engine">
+          <option value="petrol">Бензин</option>
+          <option value="diesel">Дизель</option>
+          <option value="electric">Электро</option>
+          <option value="hybrid" selected>Гибрид</option>
+        </select>
+      </label>
+      <label>Стартовый пробег, км<input type="number" name="startOdometer" min="0" step="1" required></label>
+      <label data-engine-field="fuel hybrid">Цена топлива по умолчанию, тг/л<input type="number" name="fuelPrice" min="0" step="0.01"></label>
+      <label data-engine-field="electric hybrid">Цена кВт·ч по умолчанию, тг<input type="number" name="elecPrice" min="0" step="0.01"></label>
+      <div style="grid-column:1/-1; display:flex; gap:8px;">
+        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn ghost" type="button" id="btnCancelCar">Отмена</button>
+      </div>
+    </form>
+    <div class="scroll"><table id="carsTable"></table></div>
+    <p class="hint">Для бензина и дизеля ведётся учёт литров, для электро — кВт·ч, для гибрида — топливо и электричество вместе.</p>
+  </section>
+
   <!-- НАСТРОЙКИ -->
   <section id="tab-settings" class="hidden">
-    <h2>Цены по умолчанию</h2>
-    <form id="settingsForm" class="grid">
-      <label>Топливо, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
-      <label>Электроэнергия, тг/кВт·ч<input type="number" name="elecPrice" step="0.01" min="0"></label>
-      <div style="grid-column:1/-1"><button class="btn" type="submit">Сохранить</button></div>
-    </form>
-
     <h2>Хранение данных</h2>
-    <div class="card">
+    <div class="card-box">
       <p id="storageInfo" class="hint"></p>
       <div class="toolbar">
         <button class="btn" id="btnConnect">Подключить OneDrive</button>
@@ -142,18 +204,18 @@
       </div>
       <div class="toolbar">
         <button class="btn ghost" id="btnExport">Скачать копию (JSON)</button>
-        <label class="btn ghost" style="cursor:pointer; display:inline-block;">Загрузить JSON<input type="file" id="fileImport" accept="application/json" class="hidden"></label>
+        <label class="btn ghost" style="cursor:pointer;">Загрузить JSON<input type="file" id="fileImport" accept="application/json" class="hidden"></label>
         <button class="btn ghost" id="btnLoadSeed">Загрузить данные из таблицы Excel</button>
       </div>
-      <p class="hint">Если файл из Excel уже загружен, повторная загрузка заменит текущие записи.</p>
+      <p class="hint">Загрузка заменяет все текущие данные. Перед этим сохраните копию.</p>
     </div>
   </section>
 </main>
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
-<script src="js/calc.js?v=2"></script>
-<script src="js/config.js?v=2"></script>
-<script src="js/sync.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/calc.js?v=3"></script>
+<script src="js/config.js?v=3"></script>
+<script src="js/sync.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
