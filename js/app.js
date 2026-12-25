@@ -150,8 +150,7 @@
         <td class="elec">${fmt(+e.elecLeftBefore, 2)}</td>
         <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
-    const ranked = placeUsage();
-    $('stations').innerHTML = ranked.order.map((s) => `<option value="${esc(s)}">`).join('');
+    stationListFor('');
 
     const segs = C.computeSegments(c.events, c.engine).slice().reverse();
     $('segmentsTable').innerHTML = `<tr>
@@ -728,8 +727,42 @@
     const rest = state.stations
       .filter((x) => !topKeys.has(x.toLowerCase()))
       .sort((a, b) => a.localeCompare(b, 'ru'));
-    return { order: [...top.map((u) => u.name), ...rest] };
+    return { top: top.map((u) => u.name), order: [...top.map((u) => u.name), ...rest] };
   }
+
+  // Свой список мест под полем «Место»: 10 частых жирным, остальные обычным шрифтом
+  function stationListFor(text) {
+    const box = $('stationList');
+    if (!box) return;
+    const ranked = placeUsage();
+    const q = String(text || '').trim().toLowerCase();
+    const topSet = new Set(ranked.top.map((t) => t.toLowerCase()));
+    const items = ranked.order.filter((s) => !q || s.toLowerCase().includes(q));
+    if (!items.length) { box.innerHTML = '<div class="empty">Нет совпадений: будет сохранено как новое место</div>'; return; }
+    const lastTop = ranked.top.length - 1;
+    box.innerHTML = items.slice(0, 200).map((s) => {
+      const idx = ranked.top.findIndex((t) => t.toLowerCase() === s.toLowerCase());
+      const cls = topSet.has(s.toLowerCase()) ? (idx === lastTop ? 'top last' : 'top') : '';
+      return `<div class="${cls}" data-pick="${esc(s)}">${esc(s)}</div>`;
+    }).join('');
+  }
+
+  function showStationList() { stationListFor($('eventForm').station.value); $('stationList').classList.remove('hidden'); }
+  function hideStationList() { $('stationList').classList.add('hidden'); }
+
+  const stationInput = $('eventForm').station;
+  stationInput.addEventListener('focus', showStationList);
+  stationInput.addEventListener('input', showStationList);
+  stationInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideStationList(); });
+  stationInput.addEventListener('blur', () => setTimeout(hideStationList, 150));
+  // mousedown, а не click: поле не теряет фокус до выбора
+  $('stationList').addEventListener('mousedown', (e) => {
+    const d = e.target.closest('[data-pick]');
+    if (!d) return;
+    e.preventDefault();
+    stationInput.value = d.dataset.pick;
+    hideStationList();
+  });
 
   function renderStations() {
     const box = $('stationsList');
