@@ -180,6 +180,7 @@
 
     const cards = [
       card('Фактические затраты на км', fmt(t.costPerKm, 2), 'тг/км: оплаты + ремонты', true),
+      card('Фактический расход на км', fmt(t.consumedPerKm, 2), 'тг/км: израсходованные топливо + электро, без ремонтов', true),
       consumption,
       card('Пробег за период', fmt(t.odoSpan), 'км по одометру'),
     ];
@@ -201,7 +202,7 @@
 
     const rows = [
       ['Фактические затраты, тг/км', '(оплаченные топливо + электро + ремонты) / пробег по одометру', fmt(t.costPerKm, 2)],
-      ['Расчётные затраты по расходу, тг/км', 'израсходованные топливо и заряд × цены (без ремонтов)', fmt(t.consumedPerKm, 2)],
+      ['Фактический расход на км, тг/км', 'израсходованные топливо и заряд × цены за отрезки (без ремонтов)', fmt(t.consumedPerKm, 2)],
     ];
     if (eng !== 'electric') rows.push(['Израсходовано топлива, л', 'сумма отрезков без ошибок', fmt(t.fuelL, 2)]);
     if (eng !== 'petrol' && eng !== 'diesel') rows.push(['Израсходовано заряда, кВт·ч', 'сумма отрезков без ошибок', fmt(t.elecKwh, 2)]);
@@ -250,34 +251,33 @@
     const worst = Math.max(...pts.map((p) => p.value));
     $('chartInfo').textContent = `Отрезков: ${pts.length} (${fmt(kmSum)} км). Среднее: ${fmt(avg, 2)} ${label}. Лучший: ${fmt(best, 2)}, худший: ${fmt(worst, 2)}.`;
 
+    // Столбцы: один столбец на отрезок, по порядку времени. Ось Y начинается с нуля.
     const W = 900, H = 360, PL = 56, PR = 20, PT = 20, PB = 48;
-    const times = pts.map((p) => Date.parse(p.date + 'T00:00:00Z'));
-    let tMin = Math.min(...times), tMax = Math.max(...times);
-    if (tMin === tMax) { tMin -= 86400000; tMax += 86400000; }
-    let vMin = Math.min(...pts.map((p) => p.value)), vMax = Math.max(...pts.map((p) => p.value));
-    const pad = (vMax - vMin) * 0.1 || 1;
-    vMin = Math.max(0, vMin - pad); vMax = vMax + pad;
-    const x = (t) => PL + ((t - tMin) / (tMax - tMin)) * (W - PL - PR);
-    const y = (v) => H - PB - ((v - vMin) / (vMax - vMin)) * (H - PT - PB);
+    const n = pts.length;
+    const vMax = Math.max(...pts.map((p) => p.value)) * 1.1 || 1;
+    const slot = (W - PL - PR) / n;
+    const barW = Math.max(3, Math.min(48, slot * 0.7));
+    const y = (v) => H - PB - (v / vMax) * (H - PT - PB);
 
     let g = '';
     for (let i = 0; i <= 4; i++) {
-      const v = vMin + ((vMax - vMin) * i) / 4;
+      const v = (vMax * i) / 4;
       g += `<line x1="${PL}" x2="${W - PR}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`;
       g += `<text x="${PL - 8}" y="${y(v) + 4}" text-anchor="end" class="axis">${fmt(v, 1)}</text>`;
     }
-    const tickN = Math.min(6, pts.length);
-    for (let i = 0; i < tickN; i++) {
-      const t = tMin + ((tMax - tMin) * i) / Math.max(1, tickN - 1);
-      const d = new Date(t).toISOString().slice(0, 10);
-      g += `<text x="${x(t)}" y="${H - PB + 20}" text-anchor="middle" class="axis">${fmtDate(d)}</text>`;
-    }
-    const line = pts.map((p, i) => `${x(times[i])},${y(p.value)}`).join(' ');
-    const dots = pts.map((p, i) => `<circle cx="${x(times[i])}" cy="${y(p.value)}" r="4" class="dot"><title>${fmtDate(p.date)}: ${fmt(p.value, 2)} ${label} (${fmt(p.km)} км)</title></circle>`).join('');
+    const labelEvery = Math.max(1, Math.ceil(n / 12));
+    pts.forEach((p, i) => {
+      const cx = PL + slot * i + slot / 2;
+      const top = y(p.value);
+      g += `<rect x="${cx - barW / 2}" y="${top}" width="${barW}" height="${H - PB - top}" class="bar"><title>${fmtDate(p.date)}: ${fmt(p.value, 2)} ${label} (${fmt(p.km)} км)</title></rect>`;
+      if (i % labelEvery === 0) {
+        g += `<text x="${cx}" y="${H - PB + 18}" text-anchor="middle" class="axis">${fmtDate(p.date).slice(0, 5)}</text>`;
+      }
+    });
     g += `<line x1="${PL}" x2="${W - PR}" y1="${y(avg)}" y2="${y(avg)}" class="avg"/>`;
-    g += `<text x="${W - PR}" y="${y(avg) - 6}" text-anchor="end" class="axis">среднее ${fmt(avg, 2)}</text>`;
+    g += `<text x="${PL + 6}" y="${y(avg) - 6}" text-anchor="start" class="axis">среднее ${fmt(avg, 2)}</text>`;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = g + `<polyline points="${line}" class="series"/>` + dots;
+    svg.innerHTML = g;
   }
 
   // ---------- Машины ----------

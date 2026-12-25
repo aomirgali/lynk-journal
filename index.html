@@ -49,7 +49,8 @@
   #chartSvg .grid { stroke:#e8edf3; stroke-width:1; }
   #chartSvg .axis { fill:var(--muted); font-size:12px; }
   #chartSvg .series { fill:none; stroke:var(--accent); stroke-width:2.5; }
-  #chartSvg .dot { fill:var(--accent); }
+  #chartSvg .bar { fill:var(--accent); opacity:.85; }
+  #chartSvg .bar:hover { opacity:1; }
   #chartSvg .avg { stroke:var(--ok); stroke-width:1.5; stroke-dasharray:6 4; }
   .status { font-size:13px; color:#cfe0f2; }
   .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#eef3f8; color:var(--muted); }
@@ -159,7 +160,7 @@
     </div>
     <p class="hint" id="chartInfo"></p>
     <div class="chart-wrap"><svg id="chartSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="График расхода"></svg></div>
-    <p class="hint">Каждая точка — отрезок между двумя записями; дата — конец отрезка. Наведите курсор, чтобы увидеть значение.</p>
+    <p class="hint">Каждый столбец — отрезок между двумя записями; дата — конец отрезка. Наведите курсор, чтобы увидеть значение. Пунктир — среднее за период.</p>
   </section>
 
   <!-- МАШИНЫ -->
