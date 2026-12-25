@@ -167,7 +167,14 @@
     .btn.ghost { background:transparent; }
     #chartSvg .grid { stroke:#2c3a4a; }
     .colsPanel { background:var(--card); }
+    .logo { background:#fff; }
   }
+  /* Логотип марки: белая плашка, если логотипа нет — буква марки */
+  .logo { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; flex:0 0 32px; border-radius:8px; background:#fff; border:1px solid var(--line); overflow:hidden; vertical-align:middle; }
+  .logo img { width:22px; height:22px; object-fit:contain; }
+  .logo.nologo img { display:none; }
+  .logo.nologo::after { content:attr(data-l); font-weight:700; color:var(--accent); font-size:15px; }
+  .carCell { display:flex; align-items:center; gap:8px; }
 </style>
 </head>
 <body data-engine="hybrid">
@@ -277,8 +284,10 @@
     </div>
     <form id="carForm" class="grid hidden">
       <input type="hidden" name="id">
-      <label>Марка<input type="text" name="make" required placeholder="Lynk & Co"></label>
-      <label>Модель<input type="text" name="model" required placeholder="08"></label>
+      <label>Марка<input type="text" name="make" required placeholder="Lynk & Co" list="brandList" autocomplete="off"></label>
+      <label>Модель<input type="text" name="model" required placeholder="08" list="modelList" autocomplete="off"></label>
+      <datalist id="brandList"></datalist>
+      <datalist id="modelList"></datalist>
       <label>Год выпуска<input type="number" name="year" min="1950" max="2100" step="1"></label>
       <label>Тип двигателя
         <select name="engine">
@@ -291,6 +300,11 @@
       <label>Стартовый пробег, км<input type="number" name="startOdometer" min="0" step="1" required></label>
       <label data-engine-field="fuel hybrid">Цена топлива по умолчанию, тг/л<input type="number" name="fuelPrice" min="0" step="0.01"></label>
       <label data-engine-field="electric hybrid">Цена кВт·ч по умолчанию, тг<input type="number" name="elecPrice" min="0" step="0.01"></label>
+      <label style="grid-column:1/-1;">Ссылка на логотип (необязательно, если марки нет в каталоге)<input type="url" name="logoUrl" placeholder="https://…/logo.png"></label>
+      <div style="grid-column:1/-1; display:flex; gap:10px; align-items:center;">
+        <span id="brandPreview" class="logo nologo" data-l="?"></span>
+        <span class="hint" style="margin:0">Логотип подтянется из каталога по марке. Модель из списка сама подставит тип двигателя.</span>
+      </div>
       <div style="grid-column:1/-1; display:flex; gap:8px;">
         <button class="btn" type="submit">Сохранить</button>
         <button class="btn ghost" type="button" id="btnCancelCar">Отмена</button>
@@ -329,10 +343,11 @@
 </main>
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
-<script src="js/calc.js?v=6"></script>
-<script src="js/config.js?v=6"></script>
-<script src="js/sync.js?v=6"></script>
-<script src="js/cols.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/calc.js?v=7"></script>
+<script src="js/brands.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/sync.js?v=7"></script>
+<script src="js/cols.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

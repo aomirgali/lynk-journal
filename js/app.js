@@ -290,10 +290,36 @@
   }
 
   // ---------- Машины ----------
+  // Логотип: ссылка пользователя, либо из каталога по марке, либо буква марки
+  function logoHtml(make, customUrl) {
+    const src = customUrl || (window.Brands && Brands.logoUrl(make));
+    const letter = esc(String(make || '?').trim().charAt(0).toUpperCase());
+    if (!src) return `<span class="logo nologo" data-l="${letter}"></span>`;
+    return `<span class="logo" data-l="${letter}"><img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nologo')"></span>`;
+  }
+
+  function fillBrandList() {
+    if (!window.Brands) return;
+    $('brandList').innerHTML = Brands.list.map((n) => `<option value="${esc(n)}"></option>`).join('');
+  }
+
+  function fillModelList(make) {
+    $('modelList').innerHTML = (window.Brands ? Brands.modelsOf(make) : []).map((n) => `<option value="${esc(n)}"></option>`).join('');
+  }
+
+  function updateBrandPreview() {
+    const f = $('carForm');
+    const holder = document.createElement('span');
+    holder.innerHTML = logoHtml(f.make.value.trim() || '?', f.logoUrl.value.trim());
+    const el = holder.firstChild;
+    el.id = 'brandPreview';
+    $('brandPreview').replaceWith(el);
+  }
+
   function renderCars() {
     $('carsTable').innerHTML = `<tr><th class="l">Машина</th><th class="l">Двигатель</th><th>Год</th><th>Стартовый пробег, км</th><th>Записей</th><th></th></tr>` +
       state.cars.map((c) => `<tr>
-        <td class="l">${esc(carName(c))}${c.id === state.activeCarId ? ' <span class="pill">активна</span>' : ''}</td>
+        <td class="l"><span class="carCell">${logoHtml(c.make, c.logo)}<span>${esc(carName(c))}${c.id === state.activeCarId ? ' <span class="pill">активна</span>' : ''}</span></span></td>
         <td class="l">${ENGINES[c.engine] || c.engine}</td>
         <td>${c.year || '—'}</td>
         <td>${fmt(+c.startOdometer)}</td>
@@ -325,6 +351,9 @@
     f.model.value = d.model || '';
     f.year.value = d.year || '';
     f.engine.value = d.engine || 'hybrid';
+    f.logoUrl.value = (c && c.logo) || '';
+    fillModelList(d.make || '');
+    updateBrandPreview();
     f.startOdometer.value = c ? c.startOdometer : '';
     f.fuelPrice.value = (d.settings && d.settings.fuelPrice) || '';
     f.elecPrice.value = (d.settings && d.settings.elecPrice) || '';
@@ -424,6 +453,24 @@
   $('btnNewRepair').addEventListener('click', () => openRepairForm(null));
 
   $('carForm').engine.addEventListener('change', (e) => engineFieldsVisibility(e.target.value, $('carForm')));
+  // Автовыбор: марка из списка приводится к каталожному написанию, модель подставляет тип двигателя
+  $('carForm').make.addEventListener('change', (e) => {
+    const b = window.Brands && Brands.findBrand(e.target.value);
+    if (b) e.target.value = b.name;
+    fillModelList(e.target.value);
+    updateBrandPreview();
+  });
+  $('carForm').make.addEventListener('input', () => { fillModelList($('carForm').make.value); updateBrandPreview(); });
+  $('carForm').logoUrl.addEventListener('input', updateBrandPreview);
+  $('carForm').model.addEventListener('change', (e) => {
+    const m = window.Brands && Brands.findModel($('carForm').make.value, e.target.value);
+    if (!m) return;
+    e.target.value = m.name;
+    if (m.engine) {
+      $('carForm').engine.value = m.engine;
+      engineFieldsVisibility(m.engine, $('carForm'));
+    }
+  });
   $('carForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
@@ -434,6 +481,7 @@
       make: f.make.value.trim(),
       model: f.model.value.trim(),
       year: f.year.value ? Number(f.year.value) : null,
+      logo: f.logoUrl.value.trim() || null,
       engine,
       startOdometer: Number(f.startOdometer.value) || 0,
       settings: {
@@ -569,6 +617,7 @@
     renderChart();
     renderStations();
     renderStorage();
+    fillBrandList();
     ['eventsTable', 'segmentsTable', 'repairsTable', 'totalsTable', 'carsTable'].forEach((id) => {
       const t = document.getElementById(id);
       if (t) window.Cols.apply(t);
