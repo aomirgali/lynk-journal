@@ -39,10 +39,13 @@
     const order = orderFor(id, n);
     const widths = prefsFor(id).widths || {};
 
+    // Подписи колонок для карточек на телефоне (data-label берётся из заголовка)
+    const labels = Array.from(head.cells).map((th) => th.textContent.replace(/\s+/g, ' ').trim());
     for (const row of table.rows) {
       const cells = Array.from(row.cells);
       if (cells.length !== n) continue;
       row.replaceChildren(...order.map((i) => cells[i]));
+      Array.from(row.cells).forEach((c, pos) => { c.dataset.label = labels[pos] || ''; });
     }
     // Исходный индекс запоминаем в заголовке, чтобы ширины и порядок оставались привязаны к колонке.
     Array.from(head.cells).forEach((th, pos) => {

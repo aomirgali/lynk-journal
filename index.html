@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1f3b57">
+<meta name="apple-mobile-web-app-title" content="Журнал авто">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>Журнал авто</title>
 <style>
   :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7785; --accent:#1f6fb4; --ok:#1d8a4e; --bad:#c0392b; --line:#e2e7ee; }
@@ -99,10 +103,17 @@
     .card .unit { font-size:12px; }
     .scroll { margin:0 -10px; border-radius:0; }
     table { border-radius:0; }
-    th, td { padding:8px 9px; font-size:13px; }
-    /* первый столбец остаётся на месте при прокрутке */
-    th:first-child, td:first-child { position:sticky; left:0; z-index:1; background:#fff; box-shadow:2px 0 0 var(--line); }
-    th:first-child { background:#eef3f8; }
+    /* Таблицы на телефоне: каждая запись — карточка, подписи берутся из заголовков (data-label) */
+    table, tbody { display:block; background:transparent; border-radius:0; overflow:visible; }
+    thead, table tr:first-child { display:none; }
+    table tr { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; margin:0 0 10px; padding:4px 12px; }
+    table td { display:flex; justify-content:space-between; align-items:center; gap:12px; border:0; border-bottom:1px solid var(--line); padding:8px 0; font-size:15px; text-align:right; white-space:normal; }
+    table td:last-child { border-bottom:0; }
+    table td, table th { width:auto !important; min-width:0 !important; max-width:none !important; }
+    table td::before { content:attr(data-label); color:var(--muted); font-size:13px; text-align:left; flex:0 0 42%; }
+    table td:has(button) { justify-content:flex-end; gap:8px; }
+    table td:has(button)::before { display:none; }
+    table td button { min-height:40px; min-width:44px; font-size:15px; }
     .colbar .btn { width:100%; }
     .colsPanel { max-width:100%; }
     .stn-row { flex-wrap:wrap; }
@@ -111,6 +122,51 @@
     #chartSvg { min-width:640px; }
     .hint { font-size:12px; }
     .note { font-size:13px; }
+    header { padding-top:calc(10px + env(safe-area-inset-top)); padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); }
+    main { padding-left:calc(10px + env(safe-area-inset-left)); padding-right:calc(10px + env(safe-area-inset-right)); padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  }
+  /* Маленькие экраны (iPhone SE, mini, старые Android до 380 px) */
+  @media (max-width:380px) {
+    .card .value { font-size:17px; }
+    .cards { gap:6px; }
+    nav button { padding:9px 10px; font-size:14px; }
+    .card .label, .card .unit { font-size:11px; }
+  }
+  /* Планшеты и широкие экраны: контент по центру, карточки в ряд */
+  @media (min-width:641px) {
+    main { padding:20px; }
+    .cards { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+    .chart-wrap { padding:16px; }
+  }
+  @media (min-width:641px) and (max-width:1024px) {
+    main { max-width:900px; }
+  }
+  /* Альбомная ориентация телефона: шапка в одну строку, меньше высота */
+  @media (orientation:landscape) and (max-height:500px) {
+    header { padding:6px 12px; }
+    header h1 { font-size:14px; }
+    #carSelect { min-width:160px; padding:4px; }
+  }
+  /* Сенсорный экран: кнопки и поля не меньше 44 px */
+  @media (hover:none) and (pointer:coarse) {
+    nav button, .btn { min-height:44px; }
+    input, select { min-height:44px; }
+    .rz { width:24px; }
+  }
+  /* Тёмная тема по настройке телефона */
+  @media (prefers-color-scheme:dark) {
+    :root { --bg:#111820; --card:#1b2531; --ink:#e6ecf2; --muted:#9aa8b8; --accent:#4d9be0; --line:#2c3a4a; }
+    body { background:var(--bg); }
+    header { background:#0c1620; }
+    th { background:#223040; }
+    input, select { background:#111820; color:var(--ink); border-color:#3a4a5c; }
+    #carSelect { background:#111820; color:var(--ink); }
+    .note { background:#3a3320; border-color:#6b5c2a; color:var(--ink); }
+    .pill { background:#223040; }
+    .pill.bad { background:#4a2521; }
+    .btn.ghost { background:transparent; }
+    #chartSvg .grid { stroke:#2c3a4a; }
+    .colsPanel { background:var(--card); }
   }
 </style>
 </head>
@@ -273,10 +329,10 @@
 </main>
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
-<script src="js/calc.js?v=5"></script>
-<script src="js/config.js?v=5"></script>
-<script src="js/sync.js?v=5"></script>
-<script src="js/cols.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/calc.js?v=6"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/sync.js?v=6"></script>
+<script src="js/cols.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>
