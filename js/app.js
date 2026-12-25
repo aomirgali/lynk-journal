@@ -298,6 +298,55 @@
     return `<span class="logo" data-l="${letter}"><img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nologo')"></span>`;
   }
 
+  // Логотип активной машины в шапке (видно на всех вкладках)
+  function renderHeaderLogo() {
+    const old = $('headLogo');
+    const c = state.cars.find((x) => x.id === state.activeCarId);
+    if (!c) { old.classList.add('hidden'); return; }
+    const holder = document.createElement('span');
+    holder.innerHTML = logoHtml(c.make, c.logo);
+    const el = holder.firstChild;
+    el.id = 'headLogo';
+    el.classList.add('head-logo');
+    old.replaceWith(el);
+  }
+
+  // Логотипы для машин без ссылки: ищем в интернете (один раз на марку)
+  const pendingLogo = new Set();
+  function ensureCarLogos() {
+    if (!window.Brands) return;
+    state.cars.forEach((c) => {
+      const make = (c.make || '').trim();
+      if (!make || c.logo || Brands.logoUrl(make)) return;
+      const key = make.toLowerCase();
+      if (pendingLogo.has(key)) return;
+      pendingLogo.add(key);
+      Brands.lookupLogo(make).then((url) => {
+        pendingLogo.delete(key);
+        if (url) render();
+      });
+    });
+  }
+
+  // Поиск логотипа по введённой марке: сам подставляет ссылку, если поле пустое или подставлено прежде
+  let logoTimer = null;
+  function scheduleLogoLookup(immediate) {
+    clearTimeout(logoTimer);
+    logoTimer = setTimeout(async () => {
+      const f = $('carForm');
+      const make = f.make.value.trim();
+      if (!make || !window.Brands) { updateBrandPreview(); return; }
+      const url = await Brands.lookupLogo(make);
+      if (make !== f.make.value.trim()) return;
+      const current = f.logoUrl.value.trim();
+      if (current === '' || current === f.dataset.autoLogo) {
+        f.logoUrl.value = url || '';
+        f.dataset.autoLogo = url || '';
+      }
+      updateBrandPreview();
+    }, immediate ? 0 : 600);
+  }
+
   function fillBrandList() {
     if (!window.Brands) return;
     $('brandList').innerHTML = Brands.list.map((n) => `<option value="${esc(n)}"></option>`).join('');
@@ -352,6 +401,7 @@
     f.year.value = d.year || '';
     f.engine.value = d.engine || 'hybrid';
     f.logoUrl.value = (c && c.logo) || '';
+    f.dataset.autoLogo = '';
     fillModelList(d.make || '');
     updateBrandPreview();
     f.startOdometer.value = c ? c.startOdometer : '';
@@ -459,8 +509,13 @@
     if (b) e.target.value = b.name;
     fillModelList(e.target.value);
     updateBrandPreview();
+    scheduleLogoLookup(true);
   });
-  $('carForm').make.addEventListener('input', () => { fillModelList($('carForm').make.value); updateBrandPreview(); });
+  $('carForm').make.addEventListener('input', () => {
+    fillModelList($('carForm').make.value);
+    updateBrandPreview();
+    scheduleLogoLookup(false);
+  });
   $('carForm').logoUrl.addEventListener('input', updateBrandPreview);
   $('carForm').model.addEventListener('change', (e) => {
     const m = window.Brands && Brands.findModel($('carForm').make.value, e.target.value);
@@ -607,6 +662,8 @@
 
   // ---------- Рендер ----------
   function render() {
+    renderHeaderLogo();
+    ensureCarLogos();
     const c = car();
     if (c && state.activeCarId !== c.id) state.activeCarId = c.id;
     document.body.dataset.engine = c ? c.engine : 'hybrid';

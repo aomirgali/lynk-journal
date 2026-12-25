@@ -57,10 +57,81 @@
     return m ? { name: m[0], engine: m[1] } : null;
   }
 
-  // Ссылка на логотип марки или null (тогда показываем буквенный значок)
+  // ---------- Поиск логотипа в интернете ----------
+  // Порядок: 1) статический slug, 2) полный индекс Simple Icons, 3) Wikidata -> файл логотипа на Wikimedia Commons.
+  // Результат кэшируется в браузере (localStorage), пустой результат тоже запоминается.
+  const CACHE_KEY = 'lynk-logo-cache-v1';
+  const SI_INDEX = 'https://cdn.jsdelivr.net/npm/simple-icons@latest/data/simple-icons.json';
+  const slugify = (s) => norm(s).replace(/[^a-z0-9]/g, '');
+
+  function readCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function writeCache(c) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (e) { /* без кэша тоже работает */ }
+  }
+
+  // Ссылка из кэша или статического списка; undefined — ещё не искали, '' — не нашли
   function logoUrl(make) {
     const b = findBrand(make);
-    return b && b.slug ? LOGO_CDN + b.slug + '.svg' : null;
+    if (b && b.slug) return LOGO_CDN + b.slug + '.svg';
+    const cached = readCache()[norm(make)];
+    return cached || null;
+  }
+
+  let siIndexPromise = null;
+  function siIndex() {
+    if (!siIndexPromise) {
+      siIndexPromise = fetch(SI_INDEX).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    }
+    return siIndexPromise;
+  }
+
+  async function fetchJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  async function findInSimpleIcons(make) {
+    const k = slugify(make);
+    if (!k) return null;
+    const idx = await siIndex();
+    const hit = idx.find((i) => slugify(i.title) === k || slugify(i.slug) === k ||
+      Object.values(i.aliases || {}).flat().some((a) => slugify(a) === k));
+    return hit ? LOGO_CDN + hit.slug + '.svg' : null;
+  }
+
+  async function findInWikidata(make) {
+    const q = encodeURIComponent(make);
+    const sr = await fetchJSON('https://www.wikidata.org/w/api.php?action=wbsearchentities&search=' + q +
+      '&language=en&format=json&origin=*&limit=6');
+    const pick = (sr.search || []).find((c) => /car|automobile|vehicle|motor/i.test(c.description || ''));
+    if (!pick) return null;
+    const ent = await fetchJSON('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + pick.id +
+      '&props=claims&format=json&origin=*');
+    const files = ((ent.entities[pick.id] || {}).claims || {}).P154 || [];
+    const logo = files.map((x) => x.mainsnak.datavalue.value)
+      .find((f) => !/truck|bus|marine|motorsport|racing|moto|bike/i.test(f));
+    if (!logo) return null;
+    return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(logo.replace(/ /g, '_')) + '?width=128';
+  }
+
+  // Главная функция: ищет логотип марки в интернете, возвращает ссылку или null
+  async function lookupLogo(make) {
+    const key = norm(make);
+    if (!key) return null;
+    const known = logoUrl(make);
+    if (known) return known;
+    const cache = readCache();
+    if (key in cache) return cache[key] || null;
+    let url = null;
+    try { url = await findInSimpleIcons(make); } catch (e) { url = null; }
+    if (!url) { try { url = await findInWikidata(make); } catch (e) { url = null; } }
+    const fresh = readCache();
+    fresh[key] = url || '';
+    writeCache(fresh);
+    return url;
   }
 
   window.Brands = {
@@ -69,5 +140,6 @@
     findModel,
     modelsOf: (make) => { const b = findBrand(make); return b ? b.models.map(([n]) => n) : []; },
     logoUrl,
+    lookupLogo,
   };
 })();

@@ -175,11 +175,15 @@
   .logo.nologo img { display:none; }
   .logo.nologo::after { content:attr(data-l); font-weight:700; color:var(--accent); font-size:15px; }
   .carCell { display:flex; align-items:center; gap:8px; }
+  .logo.head-logo { width:38px; height:38px; flex:0 0 38px; border-radius:10px; }
+  .logo.head-logo img { width:26px; height:26px; }
+  .logo.head-logo.nologo::after { font-size:17px; }
 </style>
 </head>
 <body data-engine="hybrid">
 <header>
   <div class="head-left">
+    <span id="headLogo" class="logo nologo hidden" data-l="?"></span>
     <h1>Журнал авто</h1>
     <select id="carSelect" class="hidden" aria-label="Машина"></select>
   </div>
@@ -343,11 +347,11 @@
 </main>
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
-<script src="js/calc.js?v=7"></script>
-<script src="js/brands.js?v=7"></script>
-<script src="js/config.js?v=7"></script>
-<script src="js/sync.js?v=7"></script>
-<script src="js/cols.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="js/calc.js?v=8"></script>
+<script src="js/brands.js?v=8"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/sync.js?v=8"></script>
+<script src="js/cols.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>
