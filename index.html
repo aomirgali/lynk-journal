@@ -60,6 +60,17 @@
   body[data-engine="petrol"] .elec, body[data-engine="diesel"] .elec,
   body[data-engine="electric"] .fuel, body[data-engine="petrol"] .hyb,
   body[data-engine="diesel"] .hyb, body[data-engine="electric"] .hyb { display:none !important; }
+  .colh { position:relative; }
+  .rz { position:absolute; right:0; top:0; bottom:0; width:10px; cursor:col-resize; touch-action:none; }
+  .rz:hover { background:rgba(31,111,180,.25); }
+  .colbar { margin:8px 0 6px; }
+  .colsPanel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:6px; max-width:460px; }
+  .colsList { max-height:320px; overflow:auto; }
+  .colRow { display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px solid var(--line); }
+  .colName { flex:1; font-size:14px; }
+  .colRow.off .colName { color:var(--muted); }
+  .stn-row { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .stn-row span { flex:1; }
   @media (max-width:640px) { .card .value { font-size:20px; } th,td { padding:6px; font-size:13px; } #carSelect { min-width:0; width:100%; } }
 </style>
 </head>
@@ -108,11 +119,11 @@
       </form>
 
       <h2>Заправки и зарядки</h2>
-      <div class="scroll"><table id="eventsTable"></table></div>
+      <div class="colbar" data-cols="eventsTable"></div><div class="scroll"><table id="eventsTable"></table></div>
 
       <h2>Отрезки между записями (расход)</h2>
       <p class="hint">Отрезок — путь от одной записи до следующей. Расход — по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
-      <div class="scroll"><table id="segmentsTable"></table></div>
+      <div class="colbar" data-cols="segmentsTable"></div><div class="scroll"><table id="segmentsTable"></table></div>
     </div>
   </section>
 
@@ -133,7 +144,7 @@
         <button class="btn ghost" type="button" id="btnCancelRepair">Отмена</button>
       </div>
     </form>
-    <div class="scroll"><table id="repairsTable"></table></div>
+    <div class="colbar" data-cols="repairsTable"></div><div class="scroll"><table id="repairsTable"></table></div>
   </section>
 
   <!-- ИТОГИ -->
@@ -146,7 +157,7 @@
     <div class="cards" id="cards"></div>
     <div class="note" id="totalsNote"></div>
     <h2>Что входит в расчёт</h2>
-    <div class="scroll"><table id="totalsTable"></table></div>
+    <div class="colbar" data-cols="totalsTable"></div><div class="scroll"><table id="totalsTable"></table></div>
   </section>
 
   <!-- ГРАФИК -->
@@ -189,12 +200,20 @@
         <button class="btn ghost" type="button" id="btnCancelCar">Отмена</button>
       </div>
     </form>
-    <div class="scroll"><table id="carsTable"></table></div>
+    <div class="colbar" data-cols="carsTable"></div><div class="scroll"><table id="carsTable"></table></div>
     <p class="hint">Для бензина и дизеля ведётся учёт литров, для электро — кВт·ч, для гибрида — топливо и электричество вместе.</p>
   </section>
 
   <!-- НАСТРОЙКИ -->
   <section id="tab-settings" class="hidden">
+    <h2>Места заправки и зарядки</h2>
+    <form id="stationForm" class="grid">
+      <label>Новое место<input type="text" name="name" required placeholder="например, Helios"></label>
+      <div style="display:flex; align-items:end;"><button class="btn" type="submit">Добавить в список</button></div>
+    </form>
+    <p class="hint">Список подсказывает места при вводе заправки. Если нужного места нет, введите его вручную в форме — оно добавится в список само.</p>
+    <div class="card-box" id="stationsList"></div>
+
     <h2>Хранение данных</h2>
     <div class="card-box">
       <p id="storageInfo" class="hint"></p>
@@ -214,9 +233,10 @@
 </main>
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
-<script src="js/calc.js?v=4"></script>
-<script src="js/config.js?v=4"></script>
-<script src="js/sync.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
+<script src="js/calc.js?v=5"></script>
+<script src="js/config.js?v=5"></script>
+<script src="js/sync.js?v=5"></script>
+<script src="js/cols.js?v=5"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

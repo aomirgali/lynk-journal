@@ -16,13 +16,23 @@
   // ---------- Модель и миграция ----------
   function emptyState() {
     // Пустое состояние имеет самую раннюю дату: облачная версия всегда важнее пустой локальной.
-    return { version: 2, updatedAt: EPOCH, activeCarId: null, cars: [] };
+    return { version: 2, updatedAt: EPOCH, activeCarId: null, cars: [], stations: [] };
   }
 
   /** Приводит данные к версии 2. Версия 1 — одна машина (LynkCo 08, гибрид). */
+  /** Список мест заправки: из сохранённого списка и из уже введённых записей. */
+  function collectStations(cars, saved) {
+    const set = new Set((Array.isArray(saved) ? saved : []).map((x) => String(x).trim()).filter(Boolean));
+    (cars || []).forEach((c) => (c.events || []).forEach((e) => { if (e.station) set.add(String(e.station).trim()); }));
+    return [...set].sort((a, b) => a.localeCompare(b, 'ru'));
+  }
+
   function migrate(data) {
     if (!data || typeof data !== 'object') return null;
-    if (data.version === 2 && Array.isArray(data.cars)) return data;
+    if (data.version === 2 && Array.isArray(data.cars)) {
+      data.stations = collectStations(data.cars, data.stations);
+      return data;
+    }
     if (Array.isArray(data.events)) {
       const odos = data.events.map((e) => Number(e.odometer)).filter((n) => n > 0);
       const car = {
@@ -31,7 +41,7 @@
         settings: data.settings || { fuelPrice: 315, elecPrice: 69 },
         events: data.events, repairs: data.repairs || [],
       };
-      return { version: 2, updatedAt: data.updatedAt || EPOCH, activeCarId: car.id, cars: [car] };
+      return { version: 2, updatedAt: data.updatedAt || EPOCH, activeCarId: car.id, cars: [car], stations: collectStations([car], []) };
     }
     return null;
   }
@@ -99,7 +109,7 @@
     const empty = !c;
     $('noCar').classList.toggle('hidden', !empty);
     $('journalBody').classList.toggle('hidden', empty);
-    if (empty) return;
+    if (empty) { $('eventsTable').innerHTML = ''; $('segmentsTable').innerHTML = ''; return; }
     const list = C.sortEvents(c.events).slice().reverse();
     $('eventsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th>
@@ -117,15 +127,14 @@
         <td class="elec">${fmt(+e.elecLeftBefore, 2)}</td>
         <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
-    const stations = [...new Set(c.events.map((e) => e.station).filter(Boolean))];
-    $('stations').innerHTML = stations.map((s) => `<option value="${esc(s)}">`).join('');
+    $('stations').innerHTML = state.stations.map((s) => `<option value="${esc(s)}">`).join('');
 
     const segs = C.computeSegments(c.events, c.engine).slice().reverse();
     $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период</th><th class="l">Место</th><th>Пробег, км</th>
       <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд в л (эквив.)</th>
       <th class="fuel">Расход, л/100 км</th><th class="hyb">л/100 км топливо</th><th class="elec">кВт·ч/100 км</th>
-      <th class="fuel elec">Расход, тг/км</th><th class="l">Статус</th></tr>` +
+      <th>Расход, тг/км</th><th class="l">Статус</th></tr>` +
       segs.map((s) => `<tr class="${s.valid ? '' : 'bad'}">
         <td class="l">${fmtDate(s.fromDate)} → ${fmtDate(s.toDate)}</td>
         <td class="l">${esc(s.station)}</td>
@@ -136,7 +145,7 @@
         <td class="fuel">${fmt(s.litersPer100, 2)}</td>
         <td class="hyb">${fmt(s.fuelPer100, 2)}</td>
         <td class="elec">${fmt(s.kwhPer100, 2)}</td>
-        <td class="fuel elec">${fmt(s.tengePerKm, 2)}</td>
+        <td>${fmt(s.tengePerKm, 2)}</td>
         <td class="l">${s.valid ? '<span class="pill">учтён</span>' : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`}</td></tr>`).join('');
   }
 
@@ -384,6 +393,9 @@
     };
     const i = c.events.findIndex((x) => x.id === rec.id);
     if (i >= 0) c.events[i] = rec; else c.events.push(rec);
+    if (rec.station && !state.stations.some((x) => x.toLowerCase() === rec.station.toLowerCase())) {
+      state.stations = [...state.stations, rec.station].sort((a, b) => a.localeCompare(b, 'ru'));
+    }
     f.classList.add('hidden');
     save('Запись сохранена');
   });
@@ -555,12 +567,61 @@
     renderRepairs();
     renderTotals();
     renderChart();
+    renderStations();
     renderStorage();
+    ['eventsTable', 'segmentsTable', 'repairsTable', 'totalsTable', 'carsTable'].forEach((id) => {
+      const t = document.getElementById(id);
+      if (t) window.Cols.apply(t);
+    });
+    window.Cols.refresh();
   }
+
+  // ---------- Места заправки (список в настройках) ----------
+  function renderStations() {
+    const box = $('stationsList');
+    if (!state.stations.length) { box.innerHTML = '<p class="hint">Список пуст. Добавьте места или введите их в форме заправки.</p>'; return; }
+    box.innerHTML = state.stations.map((name, i) => `<div class="stn-row">
+      <span>${esc(name)}</span>
+      <button class="btn small ghost" data-sedit="${i}">Изменить</button>
+      <button class="btn small danger" data-sdel="${i}">×</button></div>`).join('');
+  }
+
+  $('stationForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = e.target.name.value.trim();
+    if (!name) return;
+    if (state.stations.some((x) => x.toLowerCase() === name.toLowerCase())) { alert('Такое место уже есть в списке.'); return; }
+    state.stations = [...state.stations, name].sort((a, b) => a.localeCompare(b, 'ru'));
+    e.target.reset();
+    save('Место добавлено');
+  });
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.sedit !== undefined) {
+      const old = state.stations[Number(t.dataset.sedit)];
+      const name = prompt('Новое название места:', old);
+      if (!name || !name.trim() || name.trim() === old) return;
+      const nu = name.trim();
+      if (state.stations.some((x, i) => i !== Number(t.dataset.sedit) && x.toLowerCase() === nu.toLowerCase())) { alert('Такое место уже есть в списке.'); return; }
+      // Переименовываем и во всех записях всех машин
+      state.cars.forEach((c) => c.events.forEach((ev) => { if (ev.station === old) ev.station = nu; }));
+      state.stations = state.stations.map((x, i) => (i === Number(t.dataset.sedit) ? nu : x)).sort((a, b) => a.localeCompare(b, 'ru'));
+      save('Место переименовано во всех записях');
+    } else if (t.dataset.sdel !== undefined) {
+      const name = state.stations[Number(t.dataset.sdel)];
+      if (confirm('Убрать «' + name + '» из списка? Записи с этим местом сохранятся.')) {
+        state.stations = state.stations.filter((_, i) => i !== Number(t.dataset.sdel));
+        save('Место убрано из списка');
+      }
+    }
+  });
 
   // ---------- Старт ----------
   async function start() {
     setChartRange(30);
+    window.Cols.init(() => render());
     render();
     try {
       const info = await S.init();
