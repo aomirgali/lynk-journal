@@ -71,7 +71,47 @@
   .colRow.off .colName { color:var(--muted); }
   .stn-row { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
   .stn-row span { flex:1; }
-  @media (max-width:640px) { .card .value { font-size:20px; } th,td { padding:6px; font-size:13px; } #carSelect { min-width:0; width:100%; } }
+  /* Телефон (до 640 px): крупные кнопки, одна колонка форм, таблицы с прокруткой и закреплённым первым столбцом */
+  @media (max-width:640px) {
+    header { padding:10px 12px; gap:6px; }
+    header h1 { font-size:16px; }
+    .head-left { width:100%; justify-content:space-between; }
+    #carSelect { min-width:0; width:100%; font-size:16px; padding:10px; }
+    nav { width:100%; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:2px; }
+    nav::-webkit-scrollbar { display:none; }
+    nav button { flex:0 0 auto; padding:10px 14px; font-size:15px; }
+    .status { width:100%; font-size:12px; }
+    main { padding:10px; }
+    h2 { font-size:16px; margin:16px 0 8px; }
+    .btn { padding:12px 14px; font-size:15px; }
+    .btn.small { padding:8px 10px; font-size:13px; }
+    .toolbar { gap:6px; }
+    .toolbar .btn { flex:1 1 auto; text-align:center; }
+    form.grid { grid-template-columns:1fr; padding:12px; }
+    input, select { font-size:16px; padding:11px; }
+    .range { flex-direction:column; align-items:stretch; gap:8px; }
+    .range label { min-width:0; width:100%; }
+    .range .btn { width:100%; }
+    .cards { grid-template-columns:1fr 1fr; gap:8px; }
+    .card { padding:10px; }
+    .card .label { font-size:12px; }
+    .card .value { font-size:19px; }
+    .card .unit { font-size:12px; }
+    .scroll { margin:0 -10px; border-radius:0; }
+    table { border-radius:0; }
+    th, td { padding:8px 9px; font-size:13px; }
+    /* первый столбец остаётся на месте при прокрутке */
+    th:first-child, td:first-child { position:sticky; left:0; z-index:1; background:#fff; box-shadow:2px 0 0 var(--line); }
+    th:first-child { background:#eef3f8; }
+    .colbar .btn { width:100%; }
+    .colsPanel { max-width:100%; }
+    .stn-row { flex-wrap:wrap; }
+    .stn-row span { flex:1 1 100%; }
+    .chart-wrap { margin:0 -10px; border-radius:0; overflow-x:auto; padding:6px 0; }
+    #chartSvg { min-width:640px; }
+    .hint { font-size:12px; }
+    .note { font-size:13px; }
+  }
 </style>
 </head>
 <body data-engine="hybrid">
