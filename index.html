@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f3b57">
+<title>Журнал LynkCo 08</title>
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7785; --accent:#1f6fb4; --ok:#1d8a4e; --bad:#c0392b; --line:#e2e7ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#1f3b57; color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; }
+  nav button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-size:14px; }
+  nav button.active { background:#fff; color:#1f3b57; font-weight:600; }
+  main { padding:16px; max-width:1100px; margin:0 auto; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card .label { color:var(--muted); font-size:13px; }
+  .card .value { font-size:24px; font-weight:700; margin-top:4px; }
+  .card .unit { color:var(--muted); font-size:13px; }
+  .card.hero { border-color:var(--accent); }
+  h2 { font-size:17px; margin:20px 0 8px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; font-size:14px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { background:#eef3f8; color:var(--muted); font-weight:600; font-size:12px; position:sticky; top:0; }
+  td.l, th.l { text-align:left; }
+  tr.bad td { color:var(--bad); }
+  .scroll { overflow-x:auto; border-radius:10px; }
+  .btn { background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .btn.danger { background:var(--bad); }
+  .btn.small { padding:4px 8px; font-size:12px; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--line); }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
+  input, select { font:inherit; padding:8px; border:1px solid #c9d2dd; border-radius:8px; color:var(--ink); background:#fff; width:100%; }
+  .hint { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .note { background:#fff8e1; border:1px solid #f0d988; padding:10px 12px; border-radius:10px; font-size:13px; margin:10px 0; }
+  .ok { color:var(--ok); } .bad-t { color:var(--bad); }
+  .hidden { display:none !important; }
+  .status { font-size:13px; color:#cfe0f2; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#eef3f8; color:var(--muted); }
+  .pill.bad { background:#fde8e6; color:var(--bad); }
+  .pill.fuel { background:#e4f1ff; color:var(--accent); }
+  .pill.elec { background:#e6f8ec; color:var(--ok); }
+  .repair-form input { min-width:0; }
+  @media (max-width:640px) { .card .value { font-size:20px; } th,td { padding:6px; font-size:13px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Журнал LynkCo 08</h1>
+  <nav>
+    <button data-tab="journal" class="active">Журнал</button>
+    <button data-tab="repairs">Ремонты</button>
+    <button data-tab="totals">Итоги</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+  <div class="status" id="status"></div>
+</header>
+
+<main>
+  <!-- ЖУРНАЛ -->
+  <section id="tab-journal">
+    <div class="toolbar">
+      <button class="btn" id="btnNewEvent">+ Заправка / зарядка</button>
+      <span class="hint">Остатки вводятся ДО заправки или зарядки, как в таблице.</span>
+    </div>
+    <form id="eventForm" class="grid hidden">
+      <input type="hidden" name="id">
+      <label>Дата<input type="date" name="date" required></label>
+      <label>Пробег, км<input type="number" name="odometer" step="1" required></label>
+      <label>Место (АЗС / зарядка)<input type="text" name="station" list="stations"></label>
+      <datalist id="stations"></datalist>
+      <label>Сумма заправки, тг<input type="number" name="fuelSum" step="0.01" min="0" value="0"></label>
+      <label>Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
+      <label>Остаток топлива до заправки, л<input type="number" name="fuelLeftBefore" step="0.01" min="0"></label>
+      <label>Сумма зарядки, тг<input type="number" name="elecSum" step="0.01" min="0" value="0"></label>
+      <label>Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
+      <label>Заряд батареи до зарядки, кВт·ч<input type="number" name="elecLeftBefore" step="0.01" min="0"></label>
+      <div style="grid-column:1/-1; display:flex; gap:8px;">
+        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn ghost" type="button" id="btnCancelEvent">Отмена</button>
+      </div>
+    </form>
+
+    <h2>Заправки и зарядки</h2>
+    <div class="scroll"><table id="eventsTable"></table></div>
+
+    <h2>Отрезки между записями (расход)</h2>
+    <p class="hint">Отрезок — путь от одной записи до следующей. Расход считается по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
+    <div class="scroll"><table id="segmentsTable"></table></div>
+  </section>
+
+  <!-- РЕМОНТЫ -->
+  <section id="tab-repairs" class="hidden">
+    <div class="toolbar">
+      <button class="btn" id="btnNewRepair">+ Ремонт / запчасть</button>
+    </div>
+    <form id="repairForm" class="grid repair-form hidden">
+      <input type="hidden" name="id">
+      <label>Дата<input type="date" name="date" required></label>
+      <label>Работа / запчасть<input type="text" name="item" required></label>
+      <label>Стоимость, тг<input type="number" name="cost" step="0.01" min="0" required></label>
+      <label>Пробег, км<input type="number" name="odometer" step="1"></label>
+      <label>Примечание<input type="text" name="note"></label>
+      <div style="grid-column:1/-1; display:flex; gap:8px;">
+        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn ghost" type="button" id="btnCancelRepair">Отмена</button>
+      </div>
+    </form>
+    <div class="scroll"><table id="repairsTable"></table></div>
+  </section>
+
+  <!-- ИТОГИ -->
+  <section id="tab-totals" class="hidden">
+    <div class="cards" id="cards"></div>
+    <div class="note" id="totalsNote"></div>
+    <h2>Что входит в расчёт</h2>
+    <div class="scroll"><table id="totalsTable"></table></div>
+  </section>
+
+  <!-- НАСТРОЙКИ -->
+  <section id="tab-settings" class="hidden">
+    <h2>Цены по умолчанию</h2>
+    <form id="settingsForm" class="grid">
+      <label>Топливо, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
+      <label>Электроэнергия, тг/кВт·ч<input type="number" name="elecPrice" step="0.01" min="0"></label>
+      <div style="grid-column:1/-1"><button class="btn" type="submit">Сохранить</button></div>
+    </form>
+
+    <h2>Хранение данных</h2>
+    <div class="card">
+      <p id="storageInfo" class="hint"></p>
+      <div class="toolbar">
+        <button class="btn" id="btnConnect">Подключить OneDrive</button>
+        <button class="btn ghost" id="btnSyncNow">Синхронизировать</button>
+        <button class="btn ghost" id="btnDisconnect">Отключить OneDrive</button>
+      </div>
+      <div class="toolbar">
+        <button class="btn ghost" id="btnExport">Скачать копию (JSON)</button>
+        <label class="btn ghost" style="cursor:pointer; display:inline-block;">Загрузить JSON<input type="file" id="fileImport" accept="application/json" class="hidden"></label>
+        <button class="btn ghost" id="btnLoadSeed">Загрузить данные из таблицы Excel</button>
+      </div>
+      <p class="hint">Если файл из Excel уже загружен, повторная загрузка заменит текущие записи.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/config.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
