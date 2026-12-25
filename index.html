@@ -242,6 +242,7 @@
         </label>
         <label data-engine-field="fuel hybrid">Сумма заправки, тг<input type="number" name="fuelSum" step="0.01" min="0" value="0"></label>
         <label data-engine-field="fuel hybrid">Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
+        <label id="gradeField">Марка бензина<select name="fuelGrade"></select></label>
         <label data-engine-field="fuel hybrid">Остаток топлива до заправки, л<input type="number" name="fuelLeftBefore" step="0.01" min="0"></label>
         <label data-engine-field="electric hybrid">Сумма зарядки, тг<input type="number" name="elecSum" step="0.01" min="0" value="0"></label>
         <label data-engine-field="electric hybrid">Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
@@ -355,6 +356,15 @@
     <p class="hint">Список подсказывает места при вводе заправки. Если нужного места нет, введите его вручную в форме — оно добавится в список само.</p>
     <div class="card-box" id="stationsList"></div>
 
+    <h2>Марки бензина</h2>
+    <div class="card-box">
+      <form id="gradeForm" class="toolbar">
+        <input type="text" name="name" required placeholder="Например, АИ-92 Premium" style="max-width:280px">
+        <button class="btn" type="submit">Добавить марку</button>
+      </form>
+      <div id="gradeList"></div>
+      <p class="hint">Эти марки появляются в списке «Марка бензина» в записи заправки. Удалить можно любую; у уже сохранённых записей марка останется.</p>
+    </div>
     <h2>Хранение данных</h2>
     <div class="card-box">
       <p id="storageInfo" class="hint"></p>
@@ -393,6 +403,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

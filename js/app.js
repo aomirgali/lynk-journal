@@ -450,6 +450,8 @@
     f.station.value = d.station || '';
     f.fuelSum.value = d.fuelSum ?? 0;
     f.fuelPrice.value = d.fuelPrice ?? c.settings.fuelPrice ?? '';
+    $('gradeField').classList.toggle('hidden', !takesGrade(c.engine));
+    fillGradeSelect(d.fuelGrade || '');
     f.fuelLeftBefore.value = d.fuelLeftBefore ?? '';
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
@@ -492,6 +494,7 @@
       elecSum: Number(f.elecSum.value) || 0,
       elecPrice: Number(f.elecPrice.value) || 0,
       elecLeftBefore: Number(f.elecLeftBefore.value) || 0,
+      fuelGrade: takesGrade(c.engine) && f.fuelGrade.value ? f.fuelGrade.value : null,
     };
     const i = c.events.findIndex((x) => x.id === rec.id);
     if (i >= 0) c.events[i] = rec; else c.events.push(rec);
@@ -690,6 +693,7 @@
   function render() {
     renderHeaderLogo();
     ensureCarLogos();
+    renderGrades();
     const c = car();
     if (c && state.activeCarId !== c.id) state.activeCarId = c.id;
     document.body.dataset.engine = c ? c.engine : 'hybrid';
@@ -707,6 +711,60 @@
     });
     window.Cols.refresh();
   }
+
+  // ---------- Марки бензина ----------
+  const DEFAULT_GRADES = ['АИ-92', 'АИ-95', 'АИ-98', 'АИ-100'];
+  const grades = () => (Array.isArray(state.fuelGrades) ? state.fuelGrades : DEFAULT_GRADES);
+  const takesGrade = (engine) => engine === 'petrol' || engine === 'hybrid';
+
+  // Список «Марка бензина» в форме записи; последний пункт — добавить свою марку
+  function fillGradeSelect(selected) {
+    const sel = $('eventForm').fuelGrade;
+    const list = grades().slice();
+    if (selected && !list.includes(selected)) list.push(selected);
+    sel.innerHTML = '<option value="">—</option>' +
+      list.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('') +
+      '<option value="__add">+ Добавить марку…</option>';
+    sel.value = selected || '';
+  }
+
+  $('eventForm').fuelGrade.addEventListener('change', (e) => {
+    if (e.target.value !== '__add') return;
+    const name = (prompt('Название марки бензина, например АИ-92 Premium:') || '').trim();
+    if (name && !grades().some((g) => g.toLowerCase() === name.toLowerCase())) {
+      state.fuelGrades = [...grades(), name];
+      fillGradeSelect(name);
+    } else {
+      fillGradeSelect('');
+    }
+  });
+
+  function renderGrades() {
+    const box = $('gradeList');
+    if (!box) return;
+    box.innerHTML = grades().map((g, i) => `<div class="stn-row">
+      <span>${esc(g)}</span>
+      <button class="btn small danger" data-gdel="${i}">×</button></div>`).join('') || '<p class="hint">Марок нет. Добавьте хотя бы одну.</p>';
+  }
+
+  $('gradeForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const name = f.name.value.trim();
+    if (!name) return;
+    if (grades().some((g) => g.toLowerCase() === name.toLowerCase())) { alert('Такая марка уже есть.'); return; }
+    state.fuelGrades = [...grades(), name];
+    f.reset();
+    save('Марка добавлена');
+  });
+
+  $('gradeList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-gdel]');
+    if (!b) return;
+    const i = Number(b.dataset.gdel);
+    state.fuelGrades = grades().filter((_, j) => j !== i);
+    save('Марка удалена');
+  });
 
   // ---------- Места заправки (список в настройках) ----------
   // Частота мест по всем машинам. Порядок для списка выбора: сначала 10 самых частых
