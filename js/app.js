@@ -430,6 +430,8 @@
     updateBrandPreview();
     f.startOdometer.value = c ? c.startOdometer : '';
     f.tankVolume.value = (c && c.tankVolume) || '';
+    f.defaultFuelUnit.value = (c && c.defaultFuelUnit) || 'l';
+    f.defaultElecUnit.value = (c && c.defaultElecUnit) || 'l';
     f.batteryKwh.value = (c && c.batteryKwh) || '';
     f.fuelPrice.value = (d.settings && d.settings.fuelPrice) || '';
     f.elecPrice.value = (d.settings && d.settings.elecPrice) || '';
@@ -455,8 +457,9 @@
     f.fuelPrice.value = d.fuelPrice ?? c.settings.fuelPrice ?? '';
     $('gradeField').classList.toggle('hidden', !takesGrade(c.engine));
     fillGradeSelect(d.fuelGrade || '');
-    f.fuelUnit.value = 'l';
-    f.elecUnit.value = 'l';
+    // Редактирование: значения хранятся в литрах/кВт·ч. Новая запись: единица по умолчанию из машины.
+    f.fuelUnit.value = ev ? 'l' : (c.defaultFuelUnit || 'l');
+    f.elecUnit.value = ev ? 'l' : (c.defaultElecUnit || 'l');
     f.fuelLeftBefore.value = d.fuelLeftBefore ?? '';
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
@@ -621,6 +624,8 @@
       engine,
       startOdometer: Number(f.startOdometer.value) || 0,
       tankVolume: Number(f.tankVolume.value) || 0,
+      defaultFuelUnit: f.defaultFuelUnit.value === 'pct' ? 'pct' : 'l',
+      defaultElecUnit: f.defaultElecUnit.value === 'pct' ? 'pct' : 'l',
       batteryKwh: Number(f.batteryKwh.value) || 0,
       settings: {
         fuelPrice: C.usesFuel(engine) ? Number(f.fuelPrice.value) || 0 : 0,

@@ -367,6 +367,12 @@
       <label data-engine-field="electric hybrid">Цена кВт·ч по умолчанию, тг<input type="number" name="elecPrice" min="0" step="0.01"></label>
       <label data-engine-field="fuel hybrid">Объём бака, л<input type="number" name="tankVolume" min="0" step="0.1"></label>
       <label data-engine-field="electric hybrid">Ёмкость батареи, кВт·ч<input type="number" name="batteryKwh" min="0" step="0.1"></label>
+      <label data-engine-field="fuel hybrid">Остаток топлива в записи по умолчанию
+        <select name="defaultFuelUnit"><option value="l">литры (л)</option><option value="pct">проценты (%)</option></select>
+      </label>
+      <label data-engine-field="electric hybrid">Заряд батареи в записи по умолчанию
+        <select name="defaultElecUnit"><option value="l">кВт·ч</option><option value="pct">проценты (%)</option></select>
+      </label>
       <label style="grid-column:1/-1;">Ссылка на логотип (необязательно, если марки нет в каталоге)<input type="url" name="logoUrl" placeholder="https://…/logo.png"></label>
       <div style="grid-column:1/-1; display:flex; gap:10px; align-items:center;">
         <span id="brandPreview" class="logo nologo" data-l="?"></span>
@@ -438,6 +444,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>
