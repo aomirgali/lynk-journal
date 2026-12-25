@@ -176,12 +176,24 @@
   .logo.nologo img { display:none; }
   .logo.nologo::after { content:attr(data-l); font-weight:700; color:var(--accent); font-size:15px; }
   .carCell { display:flex; align-items:center; gap:8px; }
+  .lock { position:fixed; inset:0; background:rgba(20,30,40,.65); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .lock-box { background:var(--card); padding:20px; border-radius:12px; width:100%; max-width:380px; display:flex; flex-direction:column; gap:10px; }
+  .lock-box h2 { margin:0; }
   .logo.head-logo { width:38px; height:38px; flex:0 0 38px; border-radius:10px; }
   .logo.head-logo img { width:26px; height:26px; }
   .logo.head-logo.nologo::after { font-size:17px; }
 </style>
 </head>
 <body data-engine="hybrid">
+<div id="lockScreen" class="lock hidden">
+  <form id="lockForm" class="lock-box">
+    <h2>Журнал зашифрован</h2>
+    <p class="hint">Введите пароль шифрования. Без него данные не открыть, восстановить пароль нельзя.</p>
+    <input type="password" name="pw" required autocomplete="current-password" placeholder="Пароль">
+    <button class="btn" type="submit">Открыть</button>
+    <p id="lockErr" class="hint" style="color:var(--bad)"></p>
+  </form>
+</div>
 <header>
   <div class="head-left">
     <span id="headLogo" class="logo nologo hidden" data-l="?"></span>
@@ -344,15 +356,29 @@
       </div>
       <p class="hint">Загрузка заменяет все текущие данные. Перед этим сохраните копию.</p>
     </div>
+    <h2>Шифрование</h2>
+    <div class="card-box">
+      <p id="cryptoInfo" class="hint"></p>
+      <form id="cryptoForm" class="grid" style="margin:10px 0 0;">
+        <label>Пароль (не короче 8 символов)<input type="password" name="p1" minlength="8" required autocomplete="new-password"></label>
+        <label>Повторите пароль<input type="password" name="p2" minlength="8" required autocomplete="new-password"></label>
+        <div style="grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" type="submit" id="btnCryptoSet">Зашифровать журнал</button>
+          <button class="btn ghost hidden" type="button" id="btnLockNow">Заблокировать</button>
+        </div>
+      </form>
+      <p class="note">Журнал шифруется AES-256 в этом браузере и в OneDrive. Ключ выводится из пароля (PBKDF2, 600 000 итераций). Пароль нигде не хранится и не восстанавливается: забудете его, данные не откроются. Сохраните пароль в менеджере паролей.</p>
+    </div>
   </section>
 </main>
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
-<script src="js/calc.js?v=8"></script>
-<script src="js/brands.js?v=8"></script>
-<script src="js/config.js?v=8"></script>
-<script src="js/sync.js?v=8"></script>
-<script src="js/cols.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/calc.js?v=9"></script>
+<script src="js/brands.js?v=9"></script>
+<script src="js/config.js?v=9"></script>
+<script src="js/sync.js?v=9"></script>
+<script src="js/vault.js?v=9"></script>
+<script src="js/cols.js?v=9"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

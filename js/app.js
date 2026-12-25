@@ -10,8 +10,12 @@
   const $ = (id) => document.getElementById(id);
   const $$ = (sel) => document.querySelectorAll(sel);
 
-  let state = load();
+  let state = emptyState();
   let syncTimer = null;
+  let passphrase = null;   // пароль шифрования: только в памяти вкладки, никуда не записывается
+  let persistChain = Promise.resolve();
+  let syncChain = Promise.resolve();
+  let unlocking = null;
 
   // ---------- Модель и миграция ----------
   function emptyState() {
@@ -46,14 +50,11 @@
     return null;
   }
 
-  function load() {
+  function readLocalRaw() {
     try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) return migrate(JSON.parse(raw)) || emptyState();
-      const old = localStorage.getItem(OLD_KEY);
-      if (old) return migrate(JSON.parse(old)) || emptyState();
-    } catch (e) { /* пусто */ }
-    return emptyState();
+      const raw = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
   }
 
   function car() {
@@ -62,10 +63,20 @@
 
   function save(message) {
     state.updatedAt = new Date().toISOString();
-    localStorage.setItem(KEY, JSON.stringify(state));
+    persistLocal();
     render();
     scheduleCloudSave();
     if (message) setStatus(message);
+  }
+
+  // Запись в localStorage по очереди: при шифровании это асинхронно
+  function persistLocal() {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    persistChain = persistChain.then(async () => {
+      const body = passphrase ? await Vault.encrypt(snapshot, passphrase) : snapshot;
+      localStorage.setItem(KEY, JSON.stringify(body));
+    }).catch((e) => setStatus('Ошибка сохранения: ' + e.message));
+    return persistChain;
   }
 
   function setStatus(text) { $('status').textContent = text || ''; }
@@ -77,20 +88,32 @@
     syncTimer = setTimeout(syncNow, 1200);
   }
 
-  async function syncNow() {
-    if (!S.connected) { setStatus('OneDrive не подключён'); return; }
+  // Синхронизации идут по очереди, чтобы не перемешать версии при шифровании
+  function syncNow() {
+    syncChain = syncChain.then(doSync, doSync);
+    return syncChain;
+  }
+
+  async function doSync() {
+    if (!S.connected) { setStatus('OneDrive не подключён'); return false; }
     try {
       setStatus('Синхронизация…');
-      const remote = migrate(await S.download());
+      const raw = await S.download();
+      // Облачный файл зашифрован: открываем паролем (если пароля ещё нет — спрашиваем)
+      const remote = migrate(Vault.isEnvelope(raw)
+        ? (passphrase ? await Vault.decrypt(raw, passphrase) : await unlock(raw))
+        : raw);
       if (remote && remote.updatedAt > state.updatedAt) {
         state = remote;
-        localStorage.setItem(KEY, JSON.stringify(state));
+        await persistLocal();
         render();
       }
-      await S.upload(state);
+      await S.upload(passphrase ? await Vault.encrypt(state, passphrase) : state);
       setStatus('OneDrive: сохранено ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+      return true;
     } catch (e) {
       setStatus('Ошибка OneDrive: ' + e.message);
+      return false;
     }
   }
 
@@ -619,8 +642,9 @@
     $('btnDisconnect').classList.toggle('hidden', !S.connected);
   }
 
-  $('btnExport').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
+  $('btnExport').addEventListener('click', async () => {
+    const body = passphrase ? await Vault.encrypt(state, passphrase) : state;
+    const blob = new Blob([JSON.stringify(body, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'lynk-journal-' + ymd(new Date()) + '.json';
@@ -631,7 +655,9 @@
     const file = e.target.files[0];
     if (!file) return;
     try {
-      const data = migrate(JSON.parse(await file.text()));
+      const raw = JSON.parse(await file.text());
+      // Зашифрованная копия открывается паролем из файла
+      const data = migrate(Vault.isEnvelope(raw) ? await unlock(raw) : raw);
       if (!data) throw new Error('неизвестный формат');
       if (!confirm('Заменить текущие данные на содержимое файла?')) return;
       state = data;
@@ -725,10 +751,87 @@
   });
 
   // ---------- Старт ----------
+  // ---------- Шифрование: пароль, экран разблокировки ----------
+  function showLock(show) { $('lockScreen').classList.toggle('hidden', !show); }
+
+  // Просит пароль и открывает конверт. Пароль остаётся только в памяти вкладки.
+  function unlock(env) {
+    if (unlocking) return unlocking;
+    showLock(true);
+    unlocking = new Promise((resolve) => {
+      const form = $('lockForm');
+      const onSubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const pw = form.pw.value;
+          const data = await Vault.decrypt(env, pw);
+          passphrase = pw;
+          form.pw.value = '';
+          $('lockErr').textContent = '';
+          form.removeEventListener('submit', onSubmit);
+          showLock(false);
+          renderCrypto();
+          unlocking = null;
+          resolve(data);
+        } catch (err) {
+          $('lockErr').textContent = err.message;
+        }
+      };
+      form.addEventListener('submit', onSubmit);
+    });
+    return unlocking;
+  }
+
+  function renderCrypto() {
+    $('cryptoInfo').textContent = passphrase
+      ? 'Журнал зашифрован (AES-256, ключ выводится из пароля через PBKDF2). Пароль нужен при каждом открытии сайта.'
+      : 'Журнал не зашифрован. Задайте пароль, чтобы шифровать данные в этом браузере и в OneDrive.';
+    $('btnCryptoSet').textContent = passphrase ? 'Сменить пароль' : 'Зашифровать журнал';
+    $('btnLockNow').classList.toggle('hidden', !passphrase);
+  }
+
+  $('cryptoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const p1 = f.p1.value, p2 = f.p2.value;
+    if (p1.length < 8) { setStatus('Пароль должен быть не короче 8 символов'); return; }
+    if (p1 !== p2) { setStatus('Пароли не совпадают'); return; }
+    try {
+      if (!passphrase) {
+        passphrase = p1;
+        await persistLocal();
+        if (S.connected && !(await syncNow())) throw new Error('не удалось записать в OneDrive, пароль сохранён локально');
+      } else {
+        // Сначала синхронизируем старым паролем, затем переписываем всё новым
+        if (S.connected && !(await syncNow())) throw new Error('сначала синхронизируйте журнал, пароль не изменён');
+        passphrase = p1;
+        await persistLocal();
+        if (S.connected) await S.upload(await Vault.encrypt(state, passphrase));
+      }
+      f.reset();
+      renderCrypto();
+      setStatus('Журнал зашифрован');
+    } catch (err) {
+      setStatus('Ошибка шифрования: ' + err.message);
+    }
+  });
+
+  $('btnLockNow').addEventListener('click', async () => {
+    await persistChain;
+    location.reload();   // пароль очищается из памяти; при открытии снова спросим
+  });
+
   async function start() {
     setChartRange(30);
     window.Cols.init(() => render());
+    const raw = readLocalRaw();
+    if (Vault.isEnvelope(raw)) {
+      state = migrate(await unlock(raw)) || emptyState();
+    } else {
+      state = (raw && migrate(raw)) || emptyState();
+    }
     render();
+    renderCrypto();
     try {
       const info = await S.init();
       renderStorage();
