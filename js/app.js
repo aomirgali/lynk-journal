@@ -145,10 +145,10 @@
         <td class="l grade">${e.fuelGrade ? esc(e.fuelGrade) : '—'}</td>
         <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum) : '—'}</td>
         <td class="fuel">${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
-        <td class="fuel">${fmt(+e.fuelLeftBefore, 2)}</td>
+        <td class="fuel">${fmt(+e.fuelLeftBefore, 3)}</td>
         <td class="elec">${e.elecSum ? fmt(+e.elecSum) : '—'}</td>
         <td class="elec">${e.elecPrice ? fmt(+e.elecPrice, 2) : '—'}</td>
-        <td class="elec">${fmt(+e.elecLeftBefore, 2)}</td>
+        <td class="elec">${fmt(+e.elecLeftBefore, 3)}</td>
         <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
     stationListFor('');
@@ -429,6 +429,8 @@
     fillModelList(d.make || '');
     updateBrandPreview();
     f.startOdometer.value = c ? c.startOdometer : '';
+    f.tankVolume.value = (c && c.tankVolume) || '';
+    f.batteryKwh.value = (c && c.batteryKwh) || '';
     f.fuelPrice.value = (d.settings && d.settings.fuelPrice) || '';
     f.elecPrice.value = (d.settings && d.settings.elecPrice) || '';
     engineFieldsVisibility(f.engine.value, f);
@@ -453,6 +455,8 @@
     f.fuelPrice.value = d.fuelPrice ?? c.settings.fuelPrice ?? '';
     $('gradeField').classList.toggle('hidden', !takesGrade(c.engine));
     fillGradeSelect(d.fuelGrade || '');
+    f.fuelUnit.value = 'l';
+    f.elecUnit.value = 'l';
     f.fuelLeftBefore.value = d.fuelLeftBefore ?? '';
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
@@ -484,6 +488,14 @@
       alert('Пробег не может быть меньше стартового (' + c.startOdometer + ' км).');
       return;
     }
+    let fuelLeft, elecLeft;
+    try {
+      fuelLeft = remainToStored(f.fuelLeftBefore.value, f.fuelUnit.value, c.tankVolume, 'бака');
+      elecLeft = remainToStored(f.elecLeftBefore.value, f.elecUnit.value, c.batteryKwh, 'батареи');
+    } catch (err) {
+      alert(err.message);
+      return;
+    }
     const rec = {
       id: f.id.value || uid('ev'),
       date: f.date.value,
@@ -491,10 +503,10 @@
       station: f.station.value.trim(),
       fuelSum: Number(f.fuelSum.value) || 0,
       fuelPrice: Number(f.fuelPrice.value) || 0,
-      fuelLeftBefore: Number(f.fuelLeftBefore.value) || 0,
+      fuelLeftBefore: fuelLeft,
       elecSum: Number(f.elecSum.value) || 0,
       elecPrice: Number(f.elecPrice.value) || 0,
-      elecLeftBefore: Number(f.elecLeftBefore.value) || 0,
+      elecLeftBefore: elecLeft,
       fuelGrade: takesGrade(c.engine) && f.fuelGrade.value ? f.fuelGrade.value : null,
     };
     const i = c.events.findIndex((x) => x.id === rec.id);
@@ -507,6 +519,48 @@
   });
   $('btnCancelEvent').addEventListener('click', () => $('eventForm').classList.add('hidden'));
   $('btnNewEvent').addEventListener('click', () => openEventForm(null));
+
+  // ---------- Остатки: литры/кВт·ч или проценты ----------
+  // Остаток всегда хранится в литрах или кВт·ч. Проценты переводятся по объёму бака или батареи.
+  // Ошибка → исключение, сохранение останавливается.
+  function remainToStored(text, unit, capacity, what) {
+    const raw = String(text == null ? '' : text).trim().replace(',', '.');
+    if (raw === '') return 0;
+    const v = Number(raw);
+    if (!Number.isFinite(v) || v < 0) throw new Error('Остаток должен быть неотрицательным числом');
+    if (unit !== 'pct') return Math.round(v * 1000) / 1000;
+    if (v > 100) throw new Error('Процент не может быть больше 100');
+    if (!capacity) throw new Error('Укажите объём ' + what + ' в параметрах машины (вкладка «Машины» → «Изм.»)');
+    return Math.round((v / 100) * capacity * 1000) / 1000;
+  }
+
+  // Подсказка «= X л» рядом с полем, когда выбраны проценты
+  function updateUnitHints() {
+    const f = $('eventForm');
+    const c = car();
+    [['fuelLeftBefore', 'fuelUnit', c && c.tankVolume, 'л'], ['elecLeftBefore', 'elecUnit', c && c.batteryKwh, 'кВт·ч']]
+      .forEach(([field, unitField, cap, unitName]) => {
+        const hint = document.querySelector(`[data-hint="${field}"]`);
+        if (!hint) return;
+        if (f[unitField].value !== 'pct' || !f[field].value) { hint.textContent = ''; return; }
+        try {
+          const val = remainToStored(f[field].value, 'pct', cap, field === 'fuelLeftBefore' ? 'бака' : 'батареи');
+          hint.textContent = '= ' + fmt(val, 3) + ' ' + unitName;
+        } catch (e) { hint.textContent = e.message; }
+      });
+  }
+  ['fuelLeftBefore', 'elecLeftBefore', 'fuelUnit', 'elecUnit'].forEach((name) => {
+    $('eventForm')[name].addEventListener('input', updateUnitHints);
+    $('eventForm')[name].addEventListener('change', updateUnitHints);
+  });
+
+  // ---------- Подвкладки журнала ----------
+  $$('.subtabs [data-sub]').forEach((b) => b.addEventListener('click', () => {
+    $$('.subtabs [data-sub]').forEach((x) => x.classList.toggle('active', x === b));
+    $('subEvents').classList.toggle('hidden', b.dataset.sub !== 'subEvents');
+    $('subSegments').classList.toggle('hidden', b.dataset.sub !== 'subSegments');
+    if (b.dataset.sub === 'subSegments') window.dispatchEvent(new Event('resize'));
+  }));
 
   $('repairForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -566,6 +620,8 @@
       logo: f.logoUrl.value.trim() || null,
       engine,
       startOdometer: Number(f.startOdometer.value) || 0,
+      tankVolume: Number(f.tankVolume.value) || 0,
+      batteryKwh: Number(f.batteryKwh.value) || 0,
       settings: {
         fuelPrice: C.usesFuel(engine) ? Number(f.fuelPrice.value) || 0 : 0,
         elecPrice: C.usesElec(engine) ? Number(f.elecPrice.value) || 0 : 0,

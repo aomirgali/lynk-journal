@@ -180,6 +180,18 @@
   .lock { position:fixed; inset:0; background:rgba(20,30,40,.65); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
   .lock-box { background:var(--card); padding:20px; border-radius:12px; width:100%; max-width:380px; display:flex; flex-direction:column; gap:10px; }
   .lock-box h2 { margin:0; }
+  .subtabs { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 14px; }
+  .subtabs button { background:var(--card); color:var(--accent); border:1px solid var(--accent); padding:8px 14px; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; }
+  .subtabs button.active { background:var(--accent); color:#fff; font-weight:600; }
+  .unitRow { display:flex; gap:6px; align-items:center; }
+  .unitRow input { flex:1; min-width:0; }
+  .unitRow select { width:auto; flex:0 0 auto; }
+  .unitHint { min-height:1em; }
+  @media (max-width:640px) {
+    .subtabs { width:100%; }
+    .subtabs button { flex:1 1 auto; min-height:44px; font-size:15px; }
+    .unitRow select { min-height:44px; font-size:16px; }
+  }
   .combo { position:relative; display:block; }
   .combo-list { position:absolute; left:0; right:0; top:100%; margin-top:4px; z-index:20; background:var(--card); border:1px solid var(--line); border-radius:8px; max-height:280px; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,.12); }
   .combo-list div { padding:9px 10px; font-size:15px; color:var(--ink); cursor:pointer; border-bottom:1px solid var(--line); }
@@ -227,6 +239,11 @@
   <section id="tab-journal">
     <div id="noCar" class="note hidden">Добавьте машину во вкладке «Машины», чтобы вести журнал.</div>
     <div id="journalBody">
+      <div class="subtabs" role="tablist">
+        <button type="button" class="active" data-sub="subEvents">Заправки и зарядки</button>
+        <button type="button" data-sub="subSegments">Отрезки (расход)</button>
+      </div>
+      <div id="subEvents">
       <div class="toolbar">
         <button class="btn" id="btnNewEvent">+ Заправка / зарядка</button>
         <span class="hint">Остатки вводятся ДО заправки или зарядки.</span>
@@ -244,10 +261,22 @@
         <label data-engine-field="fuel hybrid">Сумма заправки, тг<input type="number" name="fuelSum" step="0.01" min="0" value="0"></label>
         <label data-engine-field="fuel hybrid">Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
         <label id="gradeField">Марка бензина<select name="fuelGrade"></select></label>
-        <label data-engine-field="fuel hybrid">Остаток топлива до заправки, л<input type="number" name="fuelLeftBefore" step="0.01" min="0"></label>
+        <label data-engine-field="fuel hybrid">Остаток топлива до заправки
+          <span class="unitRow">
+            <input type="number" name="fuelLeftBefore" step="0.001" min="0" inputmode="decimal">
+            <select name="fuelUnit" aria-label="Единица остатка топлива"><option value="l">л</option><option value="pct">%</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="fuelLeftBefore"></span>
+        </label>
         <label data-engine-field="electric hybrid">Сумма зарядки, тг<input type="number" name="elecSum" step="0.01" min="0" value="0"></label>
         <label data-engine-field="electric hybrid">Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
-        <label data-engine-field="electric hybrid">Заряд батареи до зарядки, кВт·ч<input type="number" name="elecLeftBefore" step="0.01" min="0"></label>
+        <label data-engine-field="electric hybrid">Заряд батареи до зарядки
+          <span class="unitRow">
+            <input type="number" name="elecLeftBefore" step="0.001" min="0" inputmode="decimal">
+            <select name="elecUnit" aria-label="Единица заряда батареи"><option value="l">кВт·ч</option><option value="pct">%</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="elecLeftBefore"></span>
+        </label>
         <div style="grid-column:1/-1; display:flex; gap:8px;">
           <button class="btn" type="submit">Сохранить</button>
           <button class="btn ghost" type="button" id="btnCancelEvent">Отмена</button>
@@ -257,9 +286,12 @@
       <h2>Заправки и зарядки</h2>
       <div class="colbar" data-cols="eventsTable"></div><div class="scroll"><table id="eventsTable"></table></div>
 
-      <h2>Отрезки между записями (расход)</h2>
-      <p class="hint">Отрезок — путь от одной записи до следующей. Расход — по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
-      <div class="colbar" data-cols="segmentsTable"></div><div class="scroll"><table id="segmentsTable"></table></div>
+      </div>
+      <div id="subSegments" class="hidden">
+        <h2>Отрезки между записями (расход)</h2>
+        <p class="hint">Отрезок — путь от одной записи до следующей. Расход — по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
+        <div class="colbar" data-cols="segmentsTable"></div><div class="scroll"><table id="segmentsTable"></table></div>
+      </div>
     </div>
   </section>
 
@@ -333,6 +365,8 @@
       <label>Стартовый пробег, км<input type="number" name="startOdometer" min="0" step="1" required></label>
       <label data-engine-field="fuel hybrid">Цена топлива по умолчанию, тг/л<input type="number" name="fuelPrice" min="0" step="0.01"></label>
       <label data-engine-field="electric hybrid">Цена кВт·ч по умолчанию, тг<input type="number" name="elecPrice" min="0" step="0.01"></label>
+      <label data-engine-field="fuel hybrid">Объём бака, л<input type="number" name="tankVolume" min="0" step="0.1"></label>
+      <label data-engine-field="electric hybrid">Ёмкость батареи, кВт·ч<input type="number" name="batteryKwh" min="0" step="0.1"></label>
       <label style="grid-column:1/-1;">Ссылка на логотип (необязательно, если марки нет в каталоге)<input type="url" name="logoUrl" placeholder="https://…/logo.png"></label>
       <div style="grid-column:1/-1; display:flex; gap:10px; align-items:center;">
         <span id="brandPreview" class="logo nologo" data-l="?"></span>
@@ -404,6 +438,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>
