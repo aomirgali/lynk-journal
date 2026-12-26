@@ -883,34 +883,6 @@
     save('Марка удалена');
   });
 
-  // Проставить марку в записях бензина/гибрида, где она не выбрана:
-  // цена выше 280 тг/л — АИ-95, иначе — АИ-92. Уже выбранные марки не трогаем.
-  const GRADE_PRICE_SPLIT = 280;
-  function gradeForPrice(price) { return price > GRADE_PRICE_SPLIT ? 'АИ-95' : 'АИ-92'; }
-
-  function pendingGradeFills() {
-    const todo = [];
-    state.cars.forEach((c) => {
-      if (!takesGrade(c.engine)) return;
-      c.events.forEach((e) => {
-        const price = Number(e.fuelPrice) || 0;
-        if (e.fuelGrade || !(price > 0)) return;
-        todo.push({ ev: e, grade: gradeForPrice(price) });
-      });
-    });
-    return todo;
-  }
-
-  $('btnFillGrades').addEventListener('click', () => {
-    const todo = pendingGradeFills();
-    if (!todo.length) { alert('Записей без марки с ценой топлива нет.'); return; }
-    const a95 = todo.filter((t) => t.grade === 'АИ-95').length;
-    const a92 = todo.length - a95;
-    if (!confirm(`Проставить марку в ${todo.length} записях?\nАИ-95 (цена выше 280): ${a95}\nАИ-92 (цена 280 и ниже): ${a92}`)) return;
-    todo.forEach((t) => { t.ev.fuelGrade = t.grade; });
-    save(`Марки проставлены: ${todo.length}`);
-  });
-
   // ---------- Места заправки (список в настройках) ----------
   // Частота мест по всем машинам. Порядок для списка выбора: сначала 10 самых частых
   // (по числу записей), затем все остальные места по алфавиту.
