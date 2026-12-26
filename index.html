@@ -421,6 +421,10 @@
       </form>
       <div id="gradeList"></div>
       <p class="hint">Эти марки появляются в списке «Марка бензина» в записи заправки. Удалить можно любую; у уже сохранённых записей марка останется.</p>
+      <div class="toolbar">
+        <button class="btn ghost" id="btnFillGrades" type="button">Проставить марку в записи без марки</button>
+      </div>
+      <p class="hint">Для записей бензина и гибрида без марки: цена выше 280 тг/л — АИ-95, цена 280 тг/л и ниже — АИ-92. Записи с уже выбранной маркой не меняются. Дизель и электро не затрагиваются.</p>
     </div>
     <h2>Хранение данных</h2>
     <div class="card-box">
@@ -460,6 +464,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=19"></script>
+<script src="js/app.js?v=20"></script>
 </body>
 </html>
