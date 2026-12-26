@@ -506,6 +506,7 @@
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
     f.elecLeftBefore.value = d.elecLeftBefore ?? '';
+    $('btnDeleteEvent').classList.toggle('hidden', !ev);
   }
 
   // Прокрутка к форме без «прыжка»: если форма уже видна — ничего не делаем,
@@ -577,6 +578,17 @@
     requestAnimationFrame(() => window.scrollTo(0, y));
   });
   $('btnCancelEvent').addEventListener('click', () => $('eventForm').classList.add('hidden'));
+
+  // Удаление открытой записи (кнопка видна только при редактировании существующей записи)
+  $('btnDeleteEvent').addEventListener('click', () => {
+    const c = car();
+    const id = $('eventForm').id.value;
+    if (!c || !id) return;
+    if (!confirm('Удалить эту запись? Это нельзя отменить.')) return;
+    c.events = c.events.filter((x) => x.id !== id);
+    $('eventForm').classList.add('hidden');
+    save('Запись удалена');
+  });
   $('btnNewEvent').addEventListener('click', () => openEventForm(null));
 
   // Закреплённая форма: высота шапки для отступа сверху; класс на body — чтобы таблица не пряталась под панелью
