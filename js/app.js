@@ -127,6 +127,44 @@
   const carName = (c) => [c.make, c.model, c.year].filter(Boolean).join(' ');
 
   // ---------- Журнал ----------
+  // Цвет марки топлива: фиксированный для АИ-92/95/98/100, для своих марок — по названию
+  const GRADE_COLORS = { 'АИ-92': '#f59e0b', 'АИ-95': '#8b5cf6', 'АИ-98': '#ec4899', 'АИ-100': '#06b6d4' };
+  const EXTRA_GRADE_COLORS = ['#f97316', '#84cc16', '#14b8a6', '#eab308', '#64748b', '#a855f7'];
+  function gradeStyle(name) {
+    let col = GRADE_COLORS[name];
+    if (!col) {
+      let h = 0;
+      for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      col = EXTRA_GRADE_COLORS[h % EXTRA_GRADE_COLORS.length];
+    }
+    return `background:${col}40;`;
+  }
+
+  // Средний расход тг/км за календарный месяц, взвешенный по пробегу (месяц — по дате конца отрезка)
+  function monthlyAvgTenge(segs) {
+    const agg = {};
+    segs.forEach((s) => {
+      if (!s.valid || !(s.tengePerKm > 0) || !(s.km > 0)) return;
+      const k = String(s.toDate || '').slice(0, 7);
+      const a = agg[k] || (agg[k] = { cost: 0, km: 0 });
+      a.cost += s.tengePerKm * s.km;
+      a.km += s.km;
+    });
+    const out = {};
+    Object.keys(agg).forEach((k) => { out[k] = agg[k].cost / agg[k].km; });
+    return out;
+  }
+  // Выше среднего месяца больше чем на 5% — красный; ниже больше чем на 5% — синий; иначе — зелёный
+  function tengeClass(s, avgByMonth) {
+    if (!s.valid || !(s.tengePerKm > 0)) return '';
+    const avg = avgByMonth[String(s.toDate || '').slice(0, 7)];
+    if (!avg) return '';
+    const r = s.tengePerKm / avg;
+    if (r > 1.05) return 'kpk-hi';
+    if (r < 0.95) return 'kpk-lo';
+    return 'kpk-ok';
+  }
+
   function renderJournal() {
     const c = car();
     const empty = !c;
@@ -142,7 +180,7 @@
         <td class="l">${fmtDate(e.date)}</td>
         <td>${fmt(+e.odometer)}</td>
         <td class="l">${esc(e.station)}</td>
-        <td class="l grade">${e.fuelGrade ? esc(e.fuelGrade) : '—'}</td>
+        <td class="l grade">${e.fuelGrade ? `<span class="gtag" style="${gradeStyle(e.fuelGrade)}">${esc(e.fuelGrade)}</span>` : '—'}</td>
         <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum) : '—'}</td>
         <td class="fuel">${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
         <td class="fuel">${fmt(+e.fuelLeftBefore, 3)}</td>
@@ -154,6 +192,7 @@
     stationListFor('');
 
     const segs = C.computeSegments(c.events, c.engine).slice().reverse();
+    const avgByMonth = monthlyAvgTenge(segs);
     $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период</th><th class="l">Место</th><th>Пробег, км</th>
       <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд в л (эквив.)</th>
@@ -169,7 +208,7 @@
         <td class="fuel">${fmt(s.litersPer100, 2)}</td>
         <td class="hyb">${fmt(s.fuelPer100, 2)}</td>
         <td class="elec">${fmt(s.kwhPer100, 2)}</td>
-        <td>${fmt(s.tengePerKm, 2)}</td>
+        <td class="${tengeClass(s, avgByMonth)}">${fmt(s.tengePerKm, 2)}</td>
         <td class="l">${s.valid ? '<span class="pill">учтён</span>' : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`}</td></tr>`).join('');
   }
 

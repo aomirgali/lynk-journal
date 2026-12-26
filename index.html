@@ -202,6 +202,11 @@
     #eventForm { position:fixed; left:0; right:0; bottom:0; top:auto; max-height:62vh; margin:0; border-radius:16px 16px 0 0; z-index:30; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
     body.evform-open #subEvents { padding-bottom:64vh; }
   }
+  /* Марка топлива и расход тг/км: цвета */
+  .gtag { display:inline-block; padding:2px 9px; border-radius:999px; font-weight:600; font-size:13px; white-space:nowrap; }
+  td.kpk-hi { background:rgba(239,68,68,.28); }
+  td.kpk-ok { background:rgba(34,197,94,.28); }
+  td.kpk-lo { background:rgba(59,130,246,.28); }
   .combo { position:relative; display:block; }
   .combo-list { position:absolute; left:0; right:0; top:100%; margin-top:4px; z-index:20; background:var(--card); border:1px solid var(--line); border-radius:8px; max-height:280px; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,.12); }
   .combo-list div { padding:9px 10px; font-size:15px; color:var(--ink); cursor:pointer; border-bottom:1px solid var(--line); }
@@ -469,6 +474,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=21"></script>
+<script src="js/app.js?v=22"></script>
 </body>
 </html>
