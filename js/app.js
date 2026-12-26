@@ -467,7 +467,6 @@
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
     f.elecLeftBefore.value = d.elecLeftBefore ?? '';
-    scrollToForm(f);
   }
 
   // Прокрутка к форме без «прыжка»: если форма уже видна — ничего не делаем,
@@ -533,10 +532,30 @@
       state.stations = [...state.stations, rec.station].sort((a, b) => a.localeCompare(b, 'ru'));
     }
     f.classList.add('hidden');
+    // Не прыгаем по странице: остаёмся на том же месте, где были
+    const y = window.scrollY;
     save('Запись сохранена');
+    requestAnimationFrame(() => window.scrollTo(0, y));
   });
   $('btnCancelEvent').addEventListener('click', () => $('eventForm').classList.add('hidden'));
   $('btnNewEvent').addEventListener('click', () => openEventForm(null));
+
+  // Закреплённая форма: высота шапки для отступа сверху; класс на body — чтобы таблица не пряталась под панелью
+  function setHeaderVar() {
+    const h = document.querySelector('header');
+    if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', setHeaderVar);
+  setHeaderVar();
+  new MutationObserver(() => document.body.classList.toggle('evform-open', !$('eventForm').classList.contains('hidden')))
+    .observe($('eventForm'), { attributes: true, attributeFilter: ['class'] });
+
+  // Запоминаем положение прокрутки в этой вкладке: после обновления страницы возвращаемся туда же
+  let scrollTimer = null;
+  window.addEventListener('scroll', () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => sessionStorage.setItem('lynk-scroll', String(window.scrollY)), 150);
+  }, { passive: true });
 
   // ---------- Остатки: литры/кВт·ч или проценты ----------
   // Остаток всегда хранится в литрах или кВт·ч. Проценты переводятся по объёму бака или батареи.
@@ -1062,6 +1081,8 @@
     }
     render();
     renderCrypto();
+    const savedY = Number(sessionStorage.getItem('lynk-scroll'));
+    if (savedY > 0) setTimeout(() => window.scrollTo(0, savedY), 300);
     try {
       const info = await S.init();
       renderStorage();

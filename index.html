@@ -193,6 +193,15 @@
     .subtabs button { flex:1 1 auto; min-height:44px; font-size:15px; }
     .unitRow select { min-height:44px; font-size:16px; }
   }
+  /* Форма заправки закреплена: на компьютере — под шапкой при прокрутке таблицы,
+     на телефоне — панелью снизу экрана, поверх таблицы. */
+  :root { --hdr: 64px; }
+  html { overflow-anchor:none; } /* без «прыжков» страницы, когда форма появляется или скрывается над таблицей */
+  #eventForm { position:sticky; top:calc(var(--hdr) + 8px); z-index:4; max-height:calc(100vh - var(--hdr) - 24px); overflow-y:auto; background:var(--card); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.14); }
+  @media (max-width:640px) {
+    #eventForm { position:fixed; left:0; right:0; bottom:0; top:auto; max-height:62vh; margin:0; border-radius:16px 16px 0 0; z-index:30; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+    body.evform-open #subEvents { padding-bottom:64vh; }
+  }
   .combo { position:relative; display:block; }
   .combo-list { position:absolute; left:0; right:0; top:100%; margin-top:4px; z-index:20; background:var(--card); border:1px solid var(--line); border-radius:8px; max-height:280px; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,.12); }
   .combo-list div { padding:9px 10px; font-size:15px; color:var(--ink); cursor:pointer; border-bottom:1px solid var(--line); }
@@ -460,6 +469,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=19"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>
