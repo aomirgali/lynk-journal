@@ -181,10 +181,10 @@
         <td>${fmt(+e.odometer)}</td>
         <td class="l">${esc(e.station)}</td>
         <td class="l grade">${e.fuelGrade ? `<span class="gtag" style="${gradeStyle(e.fuelGrade)}">${esc(e.fuelGrade)}</span>` : '—'}</td>
-        <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum) : '—'}</td>
+        <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum, 2) : '—'}</td>
         <td class="fuel">${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
         <td class="fuel">${fmt(+e.fuelLeftBefore, 3)}</td>
-        <td class="elec">${e.elecSum ? fmt(+e.elecSum) : '—'}</td>
+        <td class="elec">${e.elecSum ? fmt(+e.elecSum, 2) : '—'}</td>
         <td class="elec">${e.elecPrice ? fmt(+e.elecPrice, 2) : '—'}</td>
         <td class="elec">${fmt(+e.elecLeftBefore, 3)}</td>
         <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>

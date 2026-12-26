@@ -275,7 +275,7 @@
         </label>
         <label data-engine-field="fuel hybrid">Заправка
           <span class="unitRow">
-            <input type="number" name="fuelSum" step="0.001" min="0" value="0" inputmode="decimal">
+            <input type="number" name="fuelSum" step="0.01" min="0" value="0" inputmode="decimal">
             <select name="fuelAmtUnit" aria-label="Единица заправки"><option value="sum">тг</option><option value="l">л</option></select>
           </span>
           <span class="hint unitHint" data-hint="fuelSum"></span>
@@ -291,7 +291,7 @@
         </label>
         <label data-engine-field="electric hybrid">Зарядка
           <span class="unitRow">
-            <input type="number" name="elecSum" step="0.001" min="0" value="0" inputmode="decimal">
+            <input type="number" name="elecSum" step="0.01" min="0" value="0" inputmode="decimal">
             <select name="elecAmtUnit" aria-label="Единица зарядки"><option value="sum">тг</option><option value="l">кВт·ч</option></select>
           </span>
           <span class="hint unitHint" data-hint="elecSum"></span>
@@ -475,6 +475,6 @@
 <script src="js/sync.js?v=9"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=23"></script>
+<script src="js/app.js?v=24"></script>
 </body>
 </html>
