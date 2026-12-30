@@ -29,12 +29,23 @@
   .card .unit { color:var(--muted); font-size:13px; }
   .card.hero { border-color:var(--accent); }
   h2 { font-size:17px; margin:20px 0 8px; }
-  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; font-size:14px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:visible; font-size:14px; }
   th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { white-space:normal; line-height:1.25; vertical-align:bottom; }
+  td.l { white-space:normal; }
+  /* Компьютер и планшет: таблица занимает ширину экрана, заголовки переносятся, шапка остаётся видимой при прокрутке */
+  @media (min-width:641px) {
+    .scroll { overflow-x:visible; }
+    table tr:first-child th { position:sticky; top:calc(var(--hdr, 64px) + var(--formH, 0px)); z-index:3; box-shadow:0 1px 0 var(--line); }
+  }
+  @media (min-width:641px) and (max-width:1100px) {
+    table { font-size:12px; }
+    th, td { padding:6px 5px; }
+  }
   th { background:#eef3f8; color:var(--muted); font-weight:600; font-size:12px; }
   td.l, th.l { text-align:left; }
   tr.bad td { color:var(--bad); }
-  .scroll { overflow-x:auto; border-radius:10px; }
+  .scroll { border-radius:10px; }
   .btn { background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-size:14px; display:inline-block; }
   .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
   .btn.danger { background:var(--bad); }
@@ -474,7 +485,7 @@
 <script src="js/config.js?v=9"></script>
 <script src="js/sync.js?v=10"></script>
 <script src="js/vault.js?v=9"></script>
-<script src="js/cols.js?v=9"></script>
-<script src="js/app.js?v=27"></script>
+<script src="js/cols.js?v=10"></script>
+<script src="js/app.js?v=31"></script>
 </body>
 </html>

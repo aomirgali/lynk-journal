@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
 
-  const KEY = 'lynk-cols-v1';
+  const KEY = 'lynk-cols-v2';   // v2: сброшен старый сохранённый порядок колонок
   const MIN_W = 40;
   let onChange = () => {};
 

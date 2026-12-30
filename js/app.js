@@ -174,8 +174,8 @@
     const list = C.sortEvents(c.events).slice().reverse();
     $('eventsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th><th class="l grade">Марка бензина</th>
-      <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Ост. топл., л до</th>
-      <th class="elec">Электро, тг</th><th class="elec">Цена, тг/кВт·ч</th><th class="elec">Заряд, кВт·ч до</th><th></th></tr>` +
+      <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Остаток топлива до, л</th>
+      <th class="elec">Заряд, тг</th><th class="elec">Цена, тг/кВт·ч</th><th class="elec">Остаток заряда до, кВт·ч</th><th></th></tr>` +
       list.map((e) => `<tr>
         <td class="l">${fmtDate(e.date)}</td>
         <td>${fmt(+e.odometer)}</td>
@@ -195,8 +195,8 @@
     const avgByMonth = monthlyAvgTenge(segs);
     $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период</th><th class="l">Место</th><th>Пробег, км</th>
-      <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд в л (эквив.)</th>
-      <th class="fuel">Расход, л/100 км</th><th class="hyb">л/100 км топливо</th><th class="elec">кВт·ч/100 км</th>
+      <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд, л (эквив.)</th>
+      <th class="fuel">Расход, л/100 км</th><th class="hyb">Топливо, л/100 км</th><th class="elec">Заряд, кВт·ч/100 км</th>
       <th>Расход, тг/км</th><th class="l">Статус</th></tr>` +
       segs.map((s) => `<tr class="${s.valid ? '' : 'bad'}">
         <td class="l">${fmtDate(s.fromDate)} → ${fmtDate(s.toDate)}</td>
@@ -604,6 +604,19 @@
   }
   window.addEventListener('resize', setHeaderVar);
   setHeaderVar();
+  // Панель может менять высоту (кнопки переносятся на вторую строку, меняется заголовок), поэтому следим за ней
+  if (window.ResizeObserver && document.querySelector('header')) new ResizeObserver(setHeaderVar).observe(document.querySelector('header'));
+  // Высота открытой формы на компьютере: шапка таблицы закрепляется под ней
+  const evForm = $('eventForm');
+  const setFormVar = () => {
+    // Учитываем форму только если она реально видна (на другой вкладке её высота 0)
+    const h = evForm ? evForm.offsetHeight : 0;
+    const open = h > 0 && window.innerWidth > 640;
+    document.documentElement.style.setProperty('--formH', open ? (h + 8) + 'px' : '0px');
+  };
+  if (evForm && window.ResizeObserver) new ResizeObserver(setFormVar).observe(evForm);
+  window.addEventListener('resize', setFormVar);
+  setFormVar();
   new MutationObserver(() => document.body.classList.toggle('evform-open', !$('eventForm').classList.contains('hidden')))
     .observe($('eventForm'), { attributes: true, attributeFilter: ['class'] });
 
