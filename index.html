@@ -210,8 +210,8 @@
   html { overflow-anchor:none; } /* без «прыжков» страницы, когда форма появляется или скрывается над таблицей */
   #eventForm { position:sticky; top:calc(var(--hdr) + 8px); z-index:4; max-height:calc(100vh - var(--hdr) - 24px); overflow-y:auto; background:var(--card); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.14); }
   @media (max-width:640px) {
-    #eventForm { position:fixed; left:0; right:0; bottom:0; top:auto; max-height:62vh; margin:0; border-radius:16px 16px 0 0; z-index:30; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
-    body.evform-open #subEvents { padding-bottom:64vh; }
+    #eventForm { position:fixed; left:0; right:0; bottom:0; top:auto; max-height:62vh; max-height:62dvh; margin:0; border-radius:16px 16px 0 0; z-index:30; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+    body.evform-open #subEvents { padding-bottom:64vh; padding-bottom:64dvh; }
   }
   /* Марка топлива и расход тг/км: цвета */
   .gtag { display:inline-block; padding:2px 9px; border-radius:999px; font-weight:600; font-size:13px; white-space:nowrap; }
