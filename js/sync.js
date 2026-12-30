@@ -14,13 +14,20 @@
 
   function isConfigured() { return !!cfg().clientId && typeof root.msal !== 'undefined'; }
 
+  // Адрес возврата должен точно совпадать с зарегистрированным в Azure.
+  // Сайт на GitHub Pages возвращаем на index.html, даже если страница открыта без него (…/lynk-journal/).
+  function redirectUriFor(loc) {
+    if (loc.origin === 'https://aomirgali.github.io') return 'https://aomirgali.github.io/lynk-journal/index.html';
+    return loc.origin + loc.pathname;
+  }
+
   async function init() {
     if (!isConfigured()) return { configured: false };
     msal = new root.msal.PublicClientApplication({
       auth: {
         clientId: cfg().clientId,
         authority: cfg().authority,
-        redirectUri: root.location.origin + root.location.pathname,
+        redirectUri: redirectUriFor(root.location),
       },
       cache: { cacheLocation: 'localStorage' },
     });
