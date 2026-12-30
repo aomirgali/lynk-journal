@@ -191,7 +191,7 @@
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
     stationListFor('');
 
-    const segs = C.computeSegments(c.events, c.engine).slice().reverse();
+    const segs = C.computeSegments(c.events, c.engine, c.tankVolume).slice().reverse();
     const avgByMonth = monthlyAvgTenge(segs);
     $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период</th><th class="l">Место</th><th>Пробег, км</th>
@@ -240,7 +240,7 @@
     const to = $('totTo').value || null;
     const events = C.inPeriod(c.events, from, to);
     const repairs = c.repairs.filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
-    const t = C.totals(events, repairs, c.engine, c.startOdometer);
+    const t = C.totals(events, repairs, c.engine, c.startOdometer, c.tankVolume);
     const eng = c.engine;
     const card = (label, value, unit, hero) => `<div class="card ${hero ? 'hero' : ''}">
       <div class="label">${label}</div><div class="value">${value}</div><div class="unit">${unit}</div></div>`;
@@ -308,7 +308,7 @@
     const from = $('chartFrom').value || null;
     const to = $('chartTo').value || null;
     const events = C.inPeriod(c.events, from, to);
-    const segs = C.computeSegments(events, c.engine);
+    const segs = C.computeSegments(events, c.engine, c.tankVolume);
     const pts = C.series(segs, metric);
     const label = METRICS[metric].label;
 
@@ -503,9 +503,11 @@
     f.fuelUnit.value = ev ? 'l' : (c.defaultFuelUnit || 'l');
     f.elecUnit.value = ev ? 'l' : (c.defaultElecUnit || 'l');
     f.fuelLeftBefore.value = d.fuelLeftBefore ?? '';
+    if (d.fuelFull) { f.fuelUnit.value = 'pct'; f.fuelLeftBefore.value = 100; }
     f.elecSum.value = d.elecSum ?? 0;
     f.elecPrice.value = d.elecPrice ?? c.settings.elecPrice ?? '';
     f.elecLeftBefore.value = d.elecLeftBefore ?? '';
+    if (d.elecFull) { f.elecUnit.value = 'pct'; f.elecLeftBefore.value = 100; }
     $('btnDeleteEvent').classList.toggle('hidden', !ev);
   }
 
@@ -553,6 +555,8 @@
       alert(err.message);
       return;
     }
+    // 100% по щитку = бак полный: точный остаток неизвестен, расчёт возьмёт его из предыдущей записи
+    const pctFull = (unitField, input) => f[unitField].value === 'pct' && Number(String(input.value).replace(',', '.')) === 100;
     const rec = {
       id: f.id.value || uid('ev'),
       date: f.date.value,
@@ -564,6 +568,8 @@
       elecSum,
       elecPrice: Number(f.elecPrice.value) || 0,
       elecLeftBefore: elecLeft,
+      fuelFull: pctFull('fuelUnit', f.fuelLeftBefore),
+      elecFull: pctFull('elecUnit', f.elecLeftBefore),
       fuelGrade: takesGrade(c.engine) && f.fuelGrade.value ? f.fuelGrade.value : null,
     };
     const i = c.events.findIndex((x) => x.id === rec.id);

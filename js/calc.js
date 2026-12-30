@@ -55,14 +55,21 @@
 
   /**
    * Отрезки между соседними записями (по пробегу).
-   * Стоимость — по реальным покупкам: литры топлива и кВт·ч батареи берутся из запасов по очереди
-   * (FIFO). Каждая заправка и зарядка добавляет запас по своей цене.
-   * Гибрид: если батарея заряжена двигателем (минус по заряду), эта энергия добавляется в запас
-   * без своей цены — топливо, сожжённое на неё, уже учтено в расходе топлива.
-   * Остатки в записях (до заправки/зарядки) сверяются с запасами, поэтому расхождения не накапливаются.
+   *
+   * Стоимость по реальным покупкам: литры топлива и кВт·ч батареи списываются из запасов по порядку
+   * (FIFO), каждая заправка и зарядка добавляет запас по своей цене. Энергия, которую батарея получила
+   * от двигателя (гибрид), идёт в запас без своей цены: топливо, сожжённое на неё, уже учтено.
+   *
+   * Распределение по километрам: период — от одной заправки (бензин, гибрид) или зарядки (электро)
+   * до следующей. Стоимость всех отрезков периода делится на их общий пробег, поэтому расход на
+   * километр одинаков внутри периода и не «прыгает» в один отрезок.
+   *
+   * Запись «бак полный (100% по щитку)» (fuelFull / elecFull): точный остаток неизвестен, поэтому
+   * он берётся из предыдущей записи (расход на отрезке не измерен, считаем 0), а не из 60 л «по паспорту».
    */
-  function computeSegments(events, engine) {
+  function computeSegments(events, engine, tank) {
     const eng = engine || 'hybrid';
+    const cap = num(tank) > 0 ? num(tank) : Infinity;   // объём бака: остаток выше бака — ошибка ввода
     const useF = usesFuel(eng);
     const useE = usesElec(eng);
     const hybrid = eng === 'hybrid';
@@ -72,7 +79,6 @@
     const elecLots = [];   // [{ q: кВт·ч, p: цена за кВт·ч }]
     const total = (lots) => lots.reduce((s, l) => s + l.q, 0);
     const push = (lots, q, p) => { if (q > 1e-9) lots.push({ q, p }); };
-    // Списать q из запаса по порядку; если запаса не хватило — по цене fallback
     const take = (lots, q, fallback) => {
       let cost = 0;
       let left = q;
@@ -87,27 +93,41 @@
       if (left > 1e-9) cost += left * fallback;
       return cost;
     };
-    // Привести запас к остатку, записанному в записи
     const sync = (lots, target, price) => {
       const diff = target - total(lots);
       if (diff > 1e-9) push(lots, diff, price);
       else if (diff < -1e-9) take(lots, -diff, price);
     };
 
+    let prevFuelAfter = 0;
+    let prevElecAfter = 0;
     for (let i = 0; i < list.length - 1; i++) {
       const a = list[i];
       const b = list[i + 1];
       const fuelPrice = num(a.fuelPrice);
       const elecPrice = num(a.elecPrice);
-      if (useF) sync(fuelLots, num(a.fuelLeftBefore), fuelPrice);
-      if (useE) sync(elecLots, num(a.elecLeftBefore), elecPrice);
       const st = afterState(a);
+
+      const leftFuelA = Math.min(cap, (i > 0 && a.fuelFull) ? prevFuelAfter : num(a.fuelLeftBefore));
+      const leftElecA = (i > 0 && a.elecFull) ? prevElecAfter : num(a.elecLeftBefore);
+      const fuelExcess = Math.max(0, leftFuelA + st.fuelAdded - cap);   // объём выше бака
+      const fuelAfterA = Math.min(cap, leftFuelA + st.fuelAdded);
+      const elecAfterA = leftElecA + st.elecAdded;
+      prevFuelAfter = fuelAfterA;
+      prevElecAfter = elecAfterA;
+      const leftFuelB = Math.min(cap, b.fuelFull ? fuelAfterA : num(b.fuelLeftBefore));
+      const leftElecB = b.elecFull ? elecAfterA : num(b.elecLeftBefore);
+
+      if (useF) sync(fuelLots, leftFuelA, fuelPrice);
+      if (useE) sync(elecLots, leftElecA, elecPrice);
       if (useF) push(fuelLots, st.fuelAdded, fuelPrice);
+      // Остаток выше бака: лишний объём списываем из запаса без расхода и обрезаем до бака
+      if (useF && fuelExcess > 1e-9) take(fuelLots, fuelExcess, 0);
       if (useE) push(elecLots, st.elecAdded, elecPrice);
 
       const km = num(b.odometer) - num(a.odometer);
-      const fuelL = useF ? st.fuelAfter - num(b.fuelLeftBefore) : 0;
-      const elecKwh = useE ? st.elecAfter - num(b.elecLeftBefore) : 0;
+      const fuelL = useF ? fuelAfterA - leftFuelB : 0;
+      const elecKwh = useE ? elecAfterA - leftElecB : 0;
 
       let fuelCost = 0;
       let elecCost = 0;
@@ -128,6 +148,8 @@
       if (!hybrid && useE && elecKwh < 0) problems.push('отрицательный расход заряда');
       if (hybrid && fuelL < 0) warnings.push('остаток топлива вырос без заправки');
       const valid = problems.length === 0;
+      // Период начинается с заправки (или зарядки для электро) в записи a
+      const startsPeriod = useF ? num(a.fuelSum) > 0 : num(a.elecSum) > 0;
 
       let litersPer100 = null;
       if (valid) {
@@ -143,10 +165,29 @@
         litersPer100,
         fuelPer100: valid && useF ? (fuelL * 100) / km : null,
         kwhPer100: valid && useE ? (elecKwh * 100) / km : null,
-        tengePerKm: valid ? (fuelCost + elecCost) / km : null,
+        tengePerKm: null,
+        tengeRaw: valid ? (fuelCost + elecCost) / km : null,
         valid, problems, warnings,
+        _startsPeriod: startsPeriod,
       });
     }
+
+    // Распределение по километрам внутри периода
+    const periods = [];
+    let cur = [];
+    segments.forEach((s, idx) => {
+      if (idx > 0 && s._startsPeriod) { periods.push(cur); cur = []; }
+      cur.push(s);
+    });
+    if (cur.length) periods.push(cur);
+    periods.forEach((group) => {
+      const ok = group.filter((s) => s.valid);
+      const cost = ok.reduce((x, s) => x + s.fuelCost + s.elecCost, 0);
+      const km = ok.reduce((x, s) => x + s.km, 0);
+      const rate = km > 0 ? cost / km : null;
+      ok.forEach((s) => { s.tengePerKm = rate; });
+    });
+    segments.forEach((s) => { delete s._startsPeriod; });
     return segments;
   }
 
@@ -155,10 +196,10 @@
    *  costPerKm — фактические оплаты (топливо + электро + ремонты) / пробег по одометру
    *  litersPer100 — среднее по отрезкам без ошибок (для бензина — только литры, для гибрида — с зарядом)
    */
-  function totals(events, repairs, engine, startOdometer) {
+  function totals(events, repairs, engine, startOdometer, tank) {
     const eng = engine || 'hybrid';
     const list = sortEvents(events);
-    const segments = computeSegments(list, eng);
+    const segments = computeSegments(list, eng, tank);
     const paidFuel = list.reduce((s, e) => s + num(e.fuelSum), 0);
     const paidElec = list.reduce((s, e) => s + num(e.elecSum), 0);
     const paidRepairs = (repairs || []).reduce((s, r) => s + num(r.cost), 0);
