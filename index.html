@@ -231,6 +231,51 @@
   .logo.head-logo { width:38px; height:38px; flex:0 0 38px; border-radius:10px; }
   .logo.head-logo img { width:26px; height:26px; }
   .logo.head-logo.nologo::after { font-size:17px; }
+  /* ===== Тема «Неон» (вариант A) ===== */
+  :root { --bg:#070b14; --card:rgba(16,24,40,.72); --ink:#e8f0ff; --muted:#8193b3; --accent:#3ef2ff; --accent-2:#8b5cf6; --ok:#b4ff5e; --bad:#ff5d7a; --line:rgba(120,170,255,.16); --panel-2:rgba(10,16,30,.8); --glow:0 0 24px rgba(62,242,255,.35); color-scheme:dark; }
+  body { font:14px/1.45 "SF Pro Display", "Segoe UI", system-ui, sans-serif; color:var(--ink); background:
+    radial-gradient(900px 500px at 85% -10%, rgba(139,92,246,.28), transparent 60%),
+    radial-gradient(800px 500px at -10% 20%, rgba(62,242,255,.18), transparent 60%), var(--bg); background-attachment:fixed; min-height:100vh; }
+  header { background:rgba(7,11,20,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; letter-spacing:.3px; }
+  #carSelect { background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:999px; }
+  nav button { background:transparent; color:var(--muted); border:1px solid transparent; font-weight:600; border-radius:10px; }
+  nav button:hover { color:var(--ink); }
+  nav button.active { background:linear-gradient(135deg, var(--accent), #7af7ff); color:#05101c; box-shadow:var(--glow); border-color:transparent; }
+  .card, .card-box, .chart-wrap, form.grid, .scroll, table { background:var(--card); border-color:var(--line); }
+  .card, .card-box, .chart-wrap, form.grid { border-radius:18px; backdrop-filter:blur(14px); }
+  .card { border:1px solid var(--line); }
+  .card .label { color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-size:11px; }
+  .card .value { color:var(--ink); font-weight:800; letter-spacing:-.5px; }
+  .card.hero { border-color:rgba(62,242,255,.55); box-shadow:var(--glow); }
+  .card.hero .value { background:linear-gradient(90deg,#fff,var(--accent)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  h2 { color:var(--ink); letter-spacing:.3px; font-size:16px; }
+  th { background:var(--panel-2); color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-size:10px; font-weight:600; border-bottom:1px solid var(--line); }
+  th, td { border-bottom:1px solid var(--line); color:var(--ink); }
+  tbody tr:hover td { background:rgba(62,242,255,.05); }
+  .scroll { border-radius:14px; }
+  .btn { background:linear-gradient(135deg, var(--accent), #7af7ff); color:#05101c; border:0; font-weight:700; border-radius:12px; box-shadow:var(--glow); }
+  .btn:hover { box-shadow:0 0 34px rgba(62,242,255,.5); }
+  .btn.ghost { background:transparent; color:var(--accent); border:1px solid rgba(62,242,255,.4); box-shadow:none; }
+  .btn.danger { background:linear-gradient(135deg, #ff5d7a, #ff9a6b); color:#16060b; box-shadow:0 0 20px rgba(255,93,122,.35); border:0; }
+  label { color:var(--muted); font-size:12px; }
+  input, select { background:rgba(4,8,18,.7); color:var(--ink); border:1px solid var(--line); border-radius:11px; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(62,242,255,.18); }
+  .note { background:rgba(255,181,71,.08); border-color:rgba(255,181,71,.35); color:var(--ink); border-radius:12px; }
+  .pill { background:var(--panel-2); color:var(--muted); border:1px solid var(--line); }
+  .pill.bad { background:rgba(255,93,122,.12); color:var(--bad); border-color:rgba(255,93,122,.4); }
+  #chartSvg .grid { stroke:rgba(120,170,255,.12); }
+  #chartSvg .series { stroke:var(--accent); }
+  #chartSvg .bar { fill:var(--accent); }
+  #chartSvg .avg { stroke:var(--accent-2); }
+  .status { color:var(--muted); }
+  .hint { color:var(--muted); }
+  .subtabs button.active { background:linear-gradient(135deg, var(--accent), #7af7ff); color:#05101c; }
+  td.kpk-hi { background:rgba(255,93,122,.18); }
+  td.kpk-ok { background:rgba(180,255,94,.14); }
+  td.kpk-lo { background:rgba(62,242,255,.16); }
+  .combo-list { background:#0c1426; border-color:var(--line); }
+  .combo-list div:hover { background:rgba(62,242,255,.08); }
 </style>
 </head>
 <body data-engine="hybrid">
