@@ -231,51 +231,237 @@
   .logo.head-logo { width:38px; height:38px; flex:0 0 38px; border-radius:10px; }
   .logo.head-logo img { width:26px; height:26px; }
   .logo.head-logo.nologo::after { font-size:17px; }
-  /* ===== Тема «Неон» (вариант A) ===== */
-  :root { --bg:#070b14; --card:rgba(16,24,40,.72); --ink:#e8f0ff; --muted:#8193b3; --accent:#3ef2ff; --accent-2:#8b5cf6; --ok:#b4ff5e; --bad:#ff5d7a; --line:rgba(120,170,255,.16); --panel-2:rgba(10,16,30,.8); --glow:0 0 24px rgba(62,242,255,.35); color-scheme:dark; }
-  body { font:14px/1.45 "SF Pro Display", "Segoe UI", system-ui, sans-serif; color:var(--ink); background:
+  /* ===== Тема «Неон» + макет (вариант A + сводка по макету) ===== */
+  :root { --bg:#070b14; --card:rgba(16,24,40,.72); --ink:#e8f0ff; --muted:#8193b3; --accent:#3ef2ff; --accent-2:#8b5cf6; --ok:#b4ff5e; --bad:#ff5d7a; --line:rgba(120,170,255,.16); --soft:rgba(62,242,255,.08); --panel-2:rgba(10,16,30,.8); --glow:0 0 24px rgba(62,242,255,.35); color-scheme:dark; }
+  body { font:14px/1.45 "SF Pro Display", "Segoe UI", system-ui, sans-serif; color:var(--ink); margin:0; min-height:100vh; background:
     radial-gradient(900px 500px at 85% -10%, rgba(139,92,246,.28), transparent 60%),
-    radial-gradient(800px 500px at -10% 20%, rgba(62,242,255,.18), transparent 60%), var(--bg); background-attachment:fixed; min-height:100vh; }
+    radial-gradient(800px 500px at -10% 20%, rgba(62,242,255,.18), transparent 60%), var(--bg); background-attachment:fixed; }
   header { background:rgba(7,11,20,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
-  header h1 { font-size:18px; letter-spacing:.3px; }
+  header h1 { color:var(--ink); font-size:18px; font-weight:800; letter-spacing:.3px; }
   #carSelect { background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:999px; }
-  nav button { background:transparent; color:var(--muted); border:1px solid transparent; font-weight:600; border-radius:10px; }
-  nav button:hover { color:var(--ink); }
-  nav button.active { background:linear-gradient(135deg, var(--accent), #7af7ff); color:#05101c; box-shadow:var(--glow); border-color:transparent; }
-  .card, .card-box, .chart-wrap, form.grid, .scroll, table { background:var(--card); border-color:var(--line); }
-  .card, .card-box, .chart-wrap, form.grid { border-radius:18px; backdrop-filter:blur(14px); }
-  .card { border:1px solid var(--line); }
-  .card .label { color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-size:11px; }
-  .card .value { color:var(--ink); font-weight:800; letter-spacing:-.5px; }
+  nav button { background:transparent; color:var(--muted); border:1px solid transparent; font-weight:600; border-radius:12px; }
+  nav button:hover { color:var(--ink); background:var(--soft); }
+  nav button.active { background:linear-gradient(135deg,var(--accent),#7af7ff); color:#05101c; box-shadow:var(--glow); border-color:transparent; }
+  main { background:transparent; }
+  h2 { color:var(--ink); font-size:17px; font-weight:800; letter-spacing:.3px; margin:22px 0 10px; }
+  .card, .card-box, .chart-wrap, form.grid { background:var(--card); border:1px solid var(--line); border-radius:18px; backdrop-filter:blur(14px); }
+  .card { padding:16px 18px; }
+  .card .label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+  .card .value { color:var(--ink); font-size:24px; font-weight:800; letter-spacing:-.4px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .card .unit { color:var(--muted); font-size:13px; }
   .card.hero { border-color:rgba(62,242,255,.55); box-shadow:var(--glow); }
   .card.hero .value { background:linear-gradient(90deg,#fff,var(--accent)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  h2 { color:var(--ink); letter-spacing:.3px; font-size:16px; }
-  th { background:var(--panel-2); color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-size:10px; font-weight:600; border-bottom:1px solid var(--line); }
+  .scroll { background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+  table { background:transparent; font-size:13px; }
+  th { background:var(--panel-2); color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-size:10px; font-weight:700; border-bottom:1px solid var(--line); }
   th, td { border-bottom:1px solid var(--line); color:var(--ink); }
-  tbody tr:hover td { background:rgba(62,242,255,.05); }
-  .scroll { border-radius:14px; }
-  .btn { background:linear-gradient(135deg, var(--accent), #7af7ff); color:#05101c; border:0; font-weight:700; border-radius:12px; box-shadow:var(--glow); }
+  tbody tr:hover td { background:rgba(62,242,255,.06); }
+  .btn { background:linear-gradient(135deg,var(--accent),#7af7ff); color:#05101c; border:0; border-radius:12px; font-weight:700; box-shadow:var(--glow); }
   .btn:hover { box-shadow:0 0 34px rgba(62,242,255,.5); }
   .btn.ghost { background:transparent; color:var(--accent); border:1px solid rgba(62,242,255,.4); box-shadow:none; }
-  .btn.danger { background:linear-gradient(135deg, #ff5d7a, #ff9a6b); color:#16060b; box-shadow:0 0 20px rgba(255,93,122,.35); border:0; }
-  label { color:var(--muted); font-size:12px; }
+  .btn.danger { background:linear-gradient(135deg,#ff5d7a,#ff9a6b); color:#16060b; box-shadow:0 0 20px rgba(255,93,122,.35); border:0; }
+  .subtabs button { background:transparent; color:var(--accent); border:1px solid rgba(62,242,255,.35); border-radius:12px; }
+  .subtabs button.active { background:linear-gradient(135deg,var(--accent),#7af7ff); color:#05101c; border-color:transparent; }
+  label { color:var(--muted); font-size:12px; font-weight:600; }
   input, select { background:rgba(4,8,18,.7); color:var(--ink); border:1px solid var(--line); border-radius:11px; }
   input:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(62,242,255,.18); }
   .note { background:rgba(255,181,71,.08); border-color:rgba(255,181,71,.35); color:var(--ink); border-radius:12px; }
   .pill { background:var(--panel-2); color:var(--muted); border:1px solid var(--line); }
   .pill.bad { background:rgba(255,93,122,.12); color:var(--bad); border-color:rgba(255,93,122,.4); }
+  .hint, .status { color:var(--muted); }
   #chartSvg .grid { stroke:rgba(120,170,255,.12); }
   #chartSvg .series { stroke:var(--accent); }
   #chartSvg .bar { fill:var(--accent); }
   #chartSvg .avg { stroke:var(--accent-2); }
-  .status { color:var(--muted); }
-  .hint { color:var(--muted); }
-  .subtabs button.active { background:linear-gradient(135deg, var(--accent), #7af7ff); color:#05101c; }
   td.kpk-hi { background:rgba(255,93,122,.18); }
   td.kpk-ok { background:rgba(180,255,94,.14); }
   td.kpk-lo { background:rgba(62,242,255,.16); }
-  .combo-list { background:#0c1426; border-color:var(--line); }
+  .combo-list { background:#0c1426; border-color:var(--line); border-radius:12px; }
   .combo-list div:hover { background:rgba(62,242,255,.08); }
+
+  /* Главная сводка (по макету) */
+  .dash { margin-bottom:8px; }
+  .dash-top { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
+  .dash-hi { font-size:26px; font-weight:800; letter-spacing:-.4px; color:var(--ink); }
+  .dash-date { color:var(--muted); font-size:14px; text-transform:capitalize; }
+  .dash-new { padding:12px 20px; font-size:15px; }
+  .dash-car { display:grid; grid-template-columns:1fr 300px; gap:18px; padding:20px; margin-bottom:14px; background:linear-gradient(135deg,rgba(62,242,255,.10),rgba(139,92,246,.08)), var(--card); }
+  .dash-car-head { display:flex; align-items:center; gap:14px; }
+  .dash-logo { width:56px; height:56px; border-radius:16px; background:rgba(4,8,18,.7); border:1px solid var(--line); display:grid; place-items:center; overflow:hidden; flex:0 0 56px; box-shadow:var(--glow); }
+  .dash-logo img { max-width:44px; max-height:44px; object-fit:contain; }
+  .dash-name { font-size:20px; font-weight:800; letter-spacing:-.3px; }
+  .dash-sub { color:var(--muted); font-size:14px; margin-top:2px; }
+  .dash-meters { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:18px; }
+  .meter { background:rgba(4,8,18,.55); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .meter span { display:block; color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+  .meter b { display:block; font-size:16px; font-weight:800; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .meter i { display:block; height:6px; background:rgba(120,170,255,.12); border-radius:999px; margin-top:8px; overflow:hidden; }
+  .meter i em { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent-2),var(--accent)); border-radius:999px; box-shadow:0 0 10px rgba(62,242,255,.5); }
+  .dash-photo { position:relative; border-radius:14px; overflow:hidden; min-height:180px; background:radial-gradient(circle at 50% 40%,rgba(62,242,255,.15),transparent 70%), rgba(4,8,18,.6); border:1px solid var(--line); display:grid; place-items:center; }
+  .dash-photo img { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
+  .dash-photo.empty img { display:none; }
+  .dash-photo .credit { position:absolute; right:8px; bottom:6px; font-size:10px; color:rgba(255,255,255,.6); }
+  .dash-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+  .kpi { padding:14px 16px; }
+  .kpi-k { color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+  .kpi-v { font-size:20px; font-weight:800; letter-spacing:-.3px; margin-top:6px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .dash-grid { display:grid; grid-template-columns:1.25fr 1fr; gap:14px; }
+  .dash-grid .card { padding:18px; }
+  .dash-h h3 { margin:0 0 10px; font-size:15px; font-weight:800; }
+  .rec { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .rec:last-child { border-bottom:0; }
+  .rec-ico { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; font-size:17px; flex:0 0 38px; }
+  .rec-ico.f { background:rgba(62,242,255,.12); }
+  .rec-ico.e { background:rgba(180,255,94,.12); }
+  .rec-main { flex:1; min-width:0; }
+  .rec-main b, .rec-side b { display:block; font-size:14px; font-weight:700; }
+  .rec-main span, .rec-side span { display:block; color:var(--muted); font-size:12px; }
+  .rec-side { text-align:right; }
+  #dashChart { width:100%; height:auto; display:block; }
+  #dashChart .ax { fill:var(--muted); font-size:12px; }
+  #dashChart .vl { fill:var(--ink); font-size:12px; font-weight:700; }
+
+  /* Компьютер: боковое меню с горами, как в макете */
+  @media (min-width:761px) {
+    header { position:fixed; left:0; top:0; bottom:0; width:240px; height:100vh; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:20px; padding:26px 16px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 170 L30 110 L55 130 L95 42 L130 112 L160 78 L200 124 L240 92 L240 170Z' fill='%23214478'/%3E%3Cpath d='M0 170 L50 128 L90 150 L140 98 L185 140 L240 118 L240 170Z' fill='%232f5a99'/%3E%3Cpath d='M95 42 L104 64 L97 60 L88 70 L95 42Z M140 98 L146 110 L138 106Z' fill='%23e8f6ff' opacity='.85'/%3E%3C/svg%3E") bottom left / 240px 170px repeat-x, linear-gradient(180deg,rgba(7,11,20,.96),rgba(9,16,32,.96)); box-shadow:1px 0 0 var(--line); overflow-y:auto; z-index:20; }
+    header h1 { font-size:19px; text-align:center; }
+    .head-left { flex-direction:column; align-items:stretch; gap:10px; }
+    #carSelect { background:rgba(62,242,255,.08); color:var(--ink); width:100%; }
+    #carSelect option { color:var(--ink); background:#0c1426; }
+    nav { flex-direction:column; gap:6px; }
+    nav button { text-align:left; padding:12px 14px; font-size:15px; }
+    nav button.active { box-shadow:0 0 22px rgba(62,242,255,.45); }
+    main { margin-left:240px; max-width:none; padding:26px 28px 60px; }
+    th, td { padding:6px 6px; font-size:12px; white-space:normal; }
+    th { font-size:10px; }
+    #eventForm { top:8px; }
+  }
+  @media (min-width:761px) and (max-width:1100px) {
+    .dash-kpis { grid-template-columns:repeat(2,1fr); }
+    .dash-grid { grid-template-columns:1fr; }
+    .dash-car { grid-template-columns:1fr; }
+  }
+
+  /* Телефон: шапка сверху, вкладки внизу */
+  @media (max-width:760px) {
+    header nav { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:0; padding:6px 6px calc(8px + env(safe-area-inset-bottom)); background:rgba(7,11,20,.94); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(0,0,0,.4); border-radius:0; backdrop-filter:blur(12px); }
+    header nav button { flex:1 1 0; min-width:0; padding:8px 2px; font-size:11px; line-height:1.2; }
+    header nav button.active { box-shadow:var(--glow); }
+    main { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+    .dash-new { width:100%; padding:15px; font-size:16px; border-radius:16px; }
+    .dash-top { display:block; }
+    .dash-top > div { margin-bottom:12px; }
+    .dash-hi { font-size:24px; }
+    .dash-car { grid-template-columns:1fr; }
+    .dash-photo { min-height:150px; }
+    .dash-meters { grid-template-columns:1fr; gap:8px; }
+    .meter { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+    .meter span { width:70px; }
+    .meter b { margin:0; }
+    .meter i { flex:1 1 100%; }
+    .dash-kpis { grid-template-columns:repeat(2,1fr); gap:10px; }
+    .dash-grid { grid-template-columns:1fr; }
+    .dash-chart { display:none; }
+    .kpi-v { font-size:18px; }
+    #eventForm { bottom:calc(72px + env(safe-area-inset-bottom)); }
+    table tr { background:var(--card); border:1px solid var(--line); border-radius:16px; }
+    .scroll { background:transparent; border:0; }
+  }
+
+  /* ===== Плитки: ярче и объёмнее (как в макете) ===== */
+  .card, .dash-car, .dash-grid .card { background:linear-gradient(160deg, rgba(34,50,90,.92), rgba(12,20,38,.94)); border:1px solid rgba(62,242,255,.28); box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 14px 34px rgba(0,0,0,.45), 0 0 0 1px rgba(139,92,246,.08); transition:transform .18s ease, box-shadow .18s ease; }
+  .kpi { position:relative; overflow:hidden; }
+  .kpi::before { content:""; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg,var(--accent),var(--accent-2)); box-shadow:0 0 14px rgba(62,242,255,.6); }
+  .kpi:hover, .card:hover { transform:translateY(-2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 18px 40px rgba(0,0,0,.5), 0 0 28px rgba(62,242,255,.18); }
+  .kpi-k { color:#a9c4ff; }
+  .kpi-v { font-size:24px; background:linear-gradient(180deg,#ffffff,#9ff6ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .dash-car { background:linear-gradient(135deg, rgba(62,242,255,.22), rgba(139,92,246,.22) 55%, rgba(20,30,60,.95)); border-color:rgba(62,242,255,.45); box-shadow:0 18px 44px rgba(31,95,214,.35), 0 0 36px rgba(62,242,255,.18); }
+  .dash-name { font-size:22px; color:#fff; text-shadow:0 0 18px rgba(62,242,255,.35); }
+  .meter { background:linear-gradient(160deg, rgba(62,242,255,.14), rgba(10,16,30,.7)); border-color:rgba(62,242,255,.35); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); }
+  .meter b { color:#fff; font-size:18px; }
+  .meter i { background:rgba(255,255,255,.08); height:8px; }
+  .meter i em { background:linear-gradient(90deg,#8b5cf6,#3ef2ff,#b4ff5e); box-shadow:0 0 16px rgba(62,242,255,.7); }
+  .dash-photo { border-color:rgba(62,242,255,.45); box-shadow:0 0 0 1px rgba(139,92,246,.25), 0 12px 30px rgba(0,0,0,.5); }
+  .rec { padding:12px 6px; margin:0 -6px; border-radius:12px; border-bottom-color:rgba(120,170,255,.12); }
+  .rec:hover { background:rgba(62,242,255,.07); }
+  .rec-ico { box-shadow:0 0 16px rgba(62,242,255,.25); border:1px solid rgba(255,255,255,.12); }
+  .rec-ico.f { background:linear-gradient(135deg,#3ef2ff,#8b5cf6); }
+  .rec-ico.e { background:linear-gradient(135deg,#b4ff5e,#3ef2ff); box-shadow:0 0 16px rgba(180,255,94,.3); }
+  .rec-main b, .rec-side b { color:#fff; font-size:15px; }
+  .rec-side b { color:#9ff6ff; }
+  .dash-h h3 { color:#fff; font-size:16px; text-shadow:0 0 14px rgba(62,242,255,.3); }
+  #dashChart .vl { fill:#fff; }
+  #dashChart .ax { fill:#a9c4ff; }
+  .dash-hi { background:linear-gradient(90deg,#ffffff,#9ff6ff 60%,#c4b5fd); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+  /* ===== Фото машины — фоном под плитками ===== */
+  .dash-car { position:relative; overflow:hidden; display:block; min-height:260px; padding:22px; }
+  .dash-car-main { position:relative; z-index:2; max-width:62%; }
+  .dash-photo { position:absolute; inset:0; min-height:0; border-radius:0; border:0; box-shadow:none; z-index:0; background:none; }
+  .dash-photo img { object-position:50% 60%; }
+  .dash-photo::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(7,11,20,.94) 0%, rgba(7,11,20,.72) 42%, rgba(7,11,20,.1) 100%); }
+  .dash-photo .credit { z-index:1; }
+  .dash-car .meter { background:rgba(7,11,20,.55); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  @media (max-width:1100px) { .dash-car-main { max-width:100%; } .dash-photo::after { background:linear-gradient(180deg, rgba(7,11,20,.55), rgba(7,11,20,.92)); } }
+  @media (max-width:760px) { .dash-car { min-height:0; } .dash-car-main { max-width:100%; } }
+
+  /* ===== Кнопка генерации фото ===== */
+  .photo-gen { position:absolute; top:10px; right:10px; z-index:3; padding:7px 12px; font-size:12px; background:rgba(7,11,20,.7); backdrop-filter:blur(6px); }
+
+  header .gear { display:none; }
+  /* ===== Телефон по макету (цвета — неон) ===== */
+  @media (max-width:760px) {
+    header { position:sticky; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    header .gear { display:grid; place-items:center; position:absolute; right:14px; top:12px; width:42px; height:42px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:18px; box-shadow:var(--glow); cursor:pointer; }
+    header nav { top:auto; height:auto; }
+    header nav button[data-tab=settings] { display:none; }
+    header nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+    header nav button::before { content:""; display:block; width:20px; height:20px; background:currentColor; }
+    .dash-car { display:grid; grid-template-columns:42% 1fr; gap:12px; padding:14px; }
+    .dash-car-main { max-width:100%; }
+    .dash-car-head { flex-direction:column; align-items:flex-start; gap:8px; }
+    .dash-logo { display:none; }
+    .dash-name { font-size:18px; }
+    .dash-photo { order:-1; position:relative; inset:auto; min-height:150px; height:100%; border-radius:14px; border:1px solid var(--line); }
+    .dash-photo::after { background:none; }
+    .dash-photo img { position:absolute; inset:0; }
+    .dash-photo .credit { display:none; }
+    .photo-gen { top:6px; right:6px; padding:5px 8px; font-size:11px; }
+    .dash-meters { margin-top:10px; }
+    .dash-kpis { gap:12px; }
+    .kpi { padding:14px; display:flex; flex-direction:column; }
+    .dash-new { border-radius:18px; box-shadow:0 0 30px rgba(62,242,255,.35); }
+  }
+
+  /* Иконки плиток */
+  .kpi-ico { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; margin-bottom:8px; background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)); border:1px solid rgba(62,242,255,.35); box-shadow:0 0 16px rgba(62,242,255,.25); }
+  .kpi-ico::before { content:""; width:18px; height:18px; background:var(--accent); box-shadow:0 0 8px rgba(62,242,255,.6); }
+  .kpi-ico.k1::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='7' ry='3'/%3E%3Cpath d='M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6'/%3E%3Cpath d='M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='7' ry='3'/%3E%3Cpath d='M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6'/%3E%3Cpath d='M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .kpi-ico.k2::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .kpi-ico.k3::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 16a8.5 8.5 0 1 1 17 0'/%3E%3Cpath d='M12 16l4-4'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 16a8.5 8.5 0 1 1 17 0'/%3E%3Cpath d='M12 16l4-4'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .kpi-ico.k4::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; }
+
+  /* Иконки последних записей */
+  .ri { display:block; width:18px; height:18px; background:var(--accent); box-shadow:0 0 8px rgba(62,242,255,.6); }
+  .ri-fuel { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .ri-bolt { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .ri-tool { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .rec-ico { background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)) !important; border:1px solid rgba(62,242,255,.35); }
+  .rec-ico.e { background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)) !important; }
+  .rec-ico.f { background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)) !important; }
+
+  /* Иконки пунктов меню (компьютер и телефон) */
+  header nav button::before { content:""; display:block; width:18px; height:18px; flex:0 0 18px; background:currentColor; }
+  @media (min-width:761px) {
+    header nav button { display:flex; align-items:center; gap:12px; }
+    header nav button::before { width:18px; height:18px; flex:0 0 18px; }
+  }
+    header nav button[data-tab=settings]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=journal]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z'/%3E%3Cpath d='M4 5v16M9 7h7'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z'/%3E%3Cpath d='M4 5v16M9 7h7'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=repairs]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=totals]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10M10 20V4M16 20v-7M22 20H2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10M10 20V4M16 20v-7M22 20H2'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=chart]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=cars]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14M4 17v-5l2-5h12l2 5v5'/%3E%3Cpath d='M7 17v2M17 17v2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14M4 17v-5l2-5h12l2 5v5'/%3E%3Cpath d='M7 17v2M17 17v2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat; }
 </style>
 </head>
 <body data-engine="hybrid">
@@ -294,6 +480,7 @@
     <h1>Журнал авто</h1>
     <select id="carSelect" class="hidden" aria-label="Машина"></select>
   </div>
+  <button class="gear" id="gearBtn" type="button" aria-label="Настройки">⚙</button>
   <nav>
     <button data-tab="journal" class="active">Журнал</button>
     <button data-tab="repairs">Ремонты</button>
@@ -310,6 +497,48 @@
   <section id="tab-journal">
     <div id="noCar" class="note hidden">Добавьте машину во вкладке «Машины», чтобы вести журнал.</div>
     <div id="journalBody">
+      <section id="dash" class="dash">
+        <div class="dash-top">
+          <div>
+            <div class="dash-hi" id="dashHi">Добро пожаловать</div>
+            <div class="dash-date" id="dashDate"></div>
+          </div>
+          <button class="btn dash-new" id="dashNew" type="button">+ Новая запись</button>
+        </div>
+        <div class="dash-car card">
+          <div class="dash-car-main">
+          <div class="dash-car-head">
+            <div class="dash-logo" id="dashLogo"></div>
+            <div>
+              <div class="dash-name" id="dashName"></div>
+              <div class="dash-sub" id="dashSub"></div>
+            </div>
+          </div>
+          <div class="dash-meters">
+            <div class="meter"><span>Пробег</span><b id="dashOdo">—</b></div>
+            <div class="meter" id="dashFuelBox"><span>Бак</span><b id="dashFuel">—</b><i><em id="dashFuelBar"></em></i></div>
+            <div class="meter" id="dashElecBox"><span>Батарея</span><b id="dashElec">—</b><i><em id="dashElecBar"></em></i></div>
+          </div>
+          </div>
+          <div class="dash-photo empty" id="dashPhotoBox"><img id="dashPhoto" alt=""><span class="credit">Фото: Wikimedia Commons</span><button class="btn ghost photo-gen" id="dashGenPhoto" type="button">🔄 Другое фото</button></div>
+        </div>
+        <div class="dash-kpis">
+          <div class="card kpi"><span class="kpi-ico k1" aria-hidden="true"></span><div class="kpi-k">Расходы за месяц</div><div class="kpi-v" id="kpiMonth">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k2" aria-hidden="true"></span><div class="kpi-k">Топливо за месяц</div><div class="kpi-v" id="kpiFuel">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k3" aria-hidden="true"></span><div class="kpi-k" id="kpiConsLabel">Средний расход</div><div class="kpi-v" id="kpiCons">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k4" aria-hidden="true"></span><div class="kpi-k">Ремонты всего</div><div class="kpi-v" id="kpiRepairs">—</div></div>
+        </div>
+        <div class="dash-grid">
+          <div class="card dash-list">
+            <div class="dash-h"><h3>Последние записи</h3></div>
+            <div id="dashRecent"></div>
+          </div>
+          <div class="card dash-chart">
+            <div class="dash-h"><h3>Расходы за 6 месяцев</h3></div>
+            <svg id="dashChart" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" aria-label="Расходы за 6 месяцев"></svg>
+          </div>
+        </div>
+      </section>
       <div class="subtabs" role="tablist">
         <button type="button" class="active" data-sub="subEvents">Заправки и зарядки</button>
         <button type="button" data-sub="subSegments">Отрезки (расход)</button>
@@ -438,6 +667,7 @@
       <datalist id="brandList"></datalist>
       <datalist id="modelList"></datalist>
       <label>Год выпуска<input type="number" name="year" min="1950" max="2100" step="1"></label>
+      <label>Объём двигателя, л<input type="number" name="engineVolume" min="0" max="12" step="0.1" placeholder="2.0"></label>
       <label>Тип двигателя
         <select name="engine">
           <option value="petrol">Бензин</option>
@@ -531,6 +761,6 @@
 <script src="js/sync.js?v=10"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=10"></script>
-<script src="js/app.js?v=31"></script>
+<script src="js/app.js?v=50"></script>
 </body>
 </html>

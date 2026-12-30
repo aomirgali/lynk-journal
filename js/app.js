@@ -469,6 +469,7 @@
     updateBrandPreview();
     f.startOdometer.value = c ? c.startOdometer : '';
     f.tankVolume.value = (c && c.tankVolume) || '';
+    f.engineVolume.value = (c && c.engineVolume) || '';
     f.defaultFuelUnit.value = (c && c.defaultFuelUnit) || 'l';
     fillCarGradeSelect((c && c.defaultFuelGrade) || '');
     f.defaultElecUnit.value = (c && c.defaultElecUnit) || 'l';
@@ -600,7 +601,8 @@
   // Закреплённая форма: высота шапки для отступа сверху; класс на body — чтобы таблица не пряталась под панелью
   function setHeaderVar() {
     const h = document.querySelector('header');
-    if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px');
+    // Боковое меню на компьютере — не «шапка»: закреплять под ней нечего
+    if (h) document.documentElement.style.setProperty('--hdr', (getComputedStyle(h).position === 'fixed' ? 0 : h.offsetHeight) + 'px');
   }
   window.addEventListener('resize', setHeaderVar);
   setHeaderVar();
@@ -753,6 +755,7 @@
       make: f.make.value.trim(),
       model: f.model.value.trim(),
       year: f.year.value ? Number(f.year.value) : null,
+      engineVolume: Number(f.engineVolume.value) || null,
       logo: f.logoUrl.value.trim() || null,
       engine,
       startOdometer: Number(f.startOdometer.value) || 0,
@@ -886,6 +889,220 @@
   $('btnDisconnect').addEventListener('click', () => { S.disconnect(); renderStorage(); setStatus('OneDrive отключён'); });
 
   // ---------- Рендер ----------
+  // ---------- Фото машины по марке и модели (Wikimedia Commons, с кешем) ----------
+  const PHOTO_KEY = 'lynk-photos-v3';
+  function photoCache() {
+    try { return JSON.parse(localStorage.getItem(PHOTO_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  // Ищем фото сбоку, на природе (альбомная ориентация); если не нашли — любое фото машины
+  function findPhoto(query) {
+    const tries = [query + ' car side view nature landscape', query + ' car'];
+    const search = (q) => 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search'
+      + '&gsrnamespace=6&gsrlimit=20&gsrsearch=' + encodeURIComponent(q)
+      + '&prop=imageinfo&iiprop=url|size&iiurlwidth=1200';
+    const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1 && w !== '&');
+    const bad = /plate|licen|number|номер|interior|salon|engine|wheel|detail|logo|badge|emblem|dashboard|seat|trunk|interior|grille|headlight|tail|sticker/i;
+    const pick = (d, landscape) => {
+      const pages = Object.values((d.query && d.query.pages) || {})
+        .filter((p) => p.imageinfo && p.imageinfo[0] && /\.(jpe?g|png|webp)$/i.test(p.title));
+      const ok = pages.filter((p) => {
+        const t = p.title.replace(/[_-]/g, ' ').toLowerCase();
+        if (bad.test(t)) return false;
+        if (!words.every((w) => t.includes(w))) return false;
+        return !landscape || p.imageinfo[0].width >= p.imageinfo[0].height;
+      });
+      return ok.length ? ok[0].imageinfo[0].thumburl : '';
+    };
+    return fetch(search(tries[0])).then((r) => r.json()).then((d) => {
+      const hit = pick(d, true);
+      if (hit) return hit;
+      return fetch(search(tries[1])).then((r) => r.json()).then((d2) => pick(d2, true) || pick(d2, false));
+    });
+  }
+  // ---------- Фото машины: автоподбор + кнопка «Другое фото» ----------
+  // Выбранное фото хранится в самой машине (c.photo), поэтому не меняется при перезагрузке.
+  // Меняется только по кнопке «Другое фото».
+  const PHOTO_POOL_KEY = 'lynk-photo-pool-v2';
+  function poolCache() {
+    try { return JSON.parse(localStorage.getItem(PHOTO_POOL_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  // Марка и модель — обязательны. Год и объём двигателя поднимают подходящие фото выше.
+  function photoQuery(c) {
+    const base = [c.make, c.model].filter(Boolean).join(' ').trim();
+    return { base, year: c.year ? String(c.year) : '', vol: c.engineVolume ? String(c.engineVolume) : '' };
+  }
+  function findPhotos(q) {
+    const words = q.base.toLowerCase().split(/\s+/).filter((w) => w.length > 1 && w !== '&');
+    const bad = /plate|licen|number|interior|salon|engine|wheel|detail|logo|badge|emblem|dashboard|seat|trunk|grille|headlight|tail|sticker|crash|accident|fire|damage|wreck|police|номер/i;
+    const volAlt = q.vol ? [q.vol, q.vol.replace('.', ','), q.vol.replace(/\.0$/, '')] : [];
+    const search = (term) => 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search'
+      + '&gsrnamespace=6&gsrlimit=30&gsrsearch=' + encodeURIComponent(term)
+      + '&prop=imageinfo&iiprop=url|size&iiurlwidth=1200';
+    const score = (t) => (q.year && t.includes(q.year) ? 2 : 0) + (volAlt.some((v) => t.includes(v)) ? 1 : 0);
+    const pickAll = (d, landscape) => {
+      const pages = Object.values((d.query && d.query.pages) || {})
+        .filter((p) => p.imageinfo && p.imageinfo[0] && /\.(jpe?g|png|webp)$/i.test(p.title));
+      const ok = pages.filter((p) => {
+        const t = p.title.replace(/[_-]/g, ' ').toLowerCase();
+        if (bad.test(t)) return false;
+        if (!words.every((w) => t.includes(w))) return false;
+        return !landscape || p.imageinfo[0].width >= p.imageinfo[0].height;
+      });
+      ok.sort((x, y) => score(y.title.toLowerCase()) - score(x.title.toLowerCase()));
+      return ok.map((p) => p.imageinfo[0].thumburl);
+    };
+    const tries = [
+      [q.base, q.year, q.vol, 'car side view nature landscape'].filter(Boolean).join(' '),
+      [q.base, q.year, 'car'].filter(Boolean).join(' '),
+      q.base + ' car',
+    ];
+    const uniq = (arr) => arr.filter((u, i) => arr.indexOf(u) === i);
+    const run = (i, acc) => {
+      if (i >= tries.length) return Promise.resolve(uniq(acc));
+      return fetch(search(tries[i])).then((r) => r.json()).then((d) => {
+        const got = pickAll(d, i < 2 ? true : false);
+        return run(i + 1, acc.concat(got));
+      });
+    };
+    return run(0, []);
+  }
+  function poolKey(q) { return [q.base, q.year, q.vol].join('|').toLowerCase(); }
+  function getPool(q) {
+    const key = poolKey(q);
+    const cache = poolCache();
+    if (Array.isArray(cache[key])) return Promise.resolve(cache[key]);
+    return findPhotos(q).then((list) => {
+      const next = poolCache();
+      next[key] = list;
+      try { localStorage.setItem(PHOTO_POOL_KEY, JSON.stringify(next)); } catch (e) { /* не критично */ }
+      return list;
+    });
+  }
+  function nextCarPhoto(c) {
+    const q = photoQuery(c);
+    if (!q.base) return;
+    getPool(q).then((list) => {
+      if (!list.length) return;
+      c.photoIdx = ((c.photoIdx || 0) + 1) % list.length;
+      c.photo = list[c.photoIdx];
+      c.photoKey = poolKey(q);
+      save('Фото машины изменено');
+      render();
+    });
+  }
+  function loadCarPhoto(c) {
+    const box = $('dashPhotoBox'), img = $('dashPhoto');
+    if (!box || !img) return;
+    const q = photoQuery(c);
+    const key = poolKey(q);
+    const setPhoto = (url) => {
+      if (url) { img.src = url; box.classList.remove('empty'); }
+      else { img.removeAttribute('src'); box.classList.add('empty'); }
+    };
+    // Выбранное фото не меняется само; меняется только если изменили марку, модель, год или объём
+    if (c.photo) {
+      if (!c.photoKey) { c.photoKey = key; }
+      else if (c.photoKey !== key) { c.photo = ''; c.photoIdx = 0; }
+      if (c.photo) { setPhoto(c.photo); return; }
+    }
+    if (!q.base) { setPhoto(''); return; }
+    setPhoto('');
+    img.dataset.key = key;
+    getPool(q).then((list) => {
+      if (c.photo || !list.length) return;
+      c.photoIdx = 0;
+      c.photo = list[0];
+      c.photoKey = key;
+      save('Фото машины подобрано');
+      render();
+    }).catch(() => { /* нет сети: остаётся логотип */ });
+  }
+  $('gearBtn') && ($('gearBtn').onclick = () => { const b = document.querySelector('nav button[data-tab=settings]'); if (b) b.click(); });
+  $('dashGenPhoto') && ($('dashGenPhoto').onclick = () => { const c = car(); if (c) nextCarPhoto(c); });
+
+  // ---------- Главная сводка (по макету) ----------
+  function renderDash() {
+    const c = car();
+    if (!c || !$('dash')) return;
+    const now = new Date();
+    const h = now.getHours();
+    $('dashHi').textContent = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+    $('dashDate').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('dashNew').onclick = () => $('btnNewEvent').click();
+    $('dashLogo').innerHTML = logoHtml(c.make, c.logo);
+    $('dashName').textContent = carName(c);
+    $('dashSub').textContent = ENGINES[c.engine] || c.engine;
+    loadCarPhoto(c);
+
+    const list = C.sortEvents(c.events);
+    const last = list[list.length - 1];
+    const lastOdo = last ? Number(last.odometer) : Number(c.startOdometer);
+    $('dashOdo').textContent = fmt(lastOdo) + ' км';
+
+    const uses = C.usesFuel(c.engine), useE = C.usesElec(c.engine);
+    const tank = Number(c.tankVolume), batt = Number(c.batteryKwh);
+    const st = last ? C.afterState(last) : null;
+    $('dashFuelBox').classList.toggle('hidden', !uses);
+    $('dashElecBox').classList.toggle('hidden', !useE);
+    if (uses && st && tank > 0) {
+      const pct = Math.max(0, Math.min(100, (st.fuelAfter / tank) * 100));
+      $('dashFuel').textContent = fmt(st.fuelAfter, 1) + ' л · ' + fmt(pct, 0) + '%';
+      $('dashFuelBar').style.width = pct + '%';
+    } else if (uses) { $('dashFuel').textContent = '—'; $('dashFuelBar').style.width = '0%'; }
+    if (useE && st && batt > 0) {
+      const pct = Math.max(0, Math.min(100, (st.elecAfter / batt) * 100));
+      $('dashElec').textContent = fmt(st.elecAfter, 1) + ' кВт·ч · ' + fmt(pct, 0) + '%';
+      $('dashElecBar').style.width = pct + '%';
+    } else if (useE) { $('dashElec').textContent = '—'; $('dashElecBar').style.width = '0%'; }
+
+    const monthKey = (d) => String(d).slice(0, 7);
+    const curKey = monthKey(now.toISOString().slice(0, 10));
+    const monthEv = list.filter((e) => monthKey(e.date) === curKey);
+    const monthSum = monthEv.reduce((s, e) => s + Number(e.fuelSum || 0) + Number(e.elecSum || 0), 0);
+    const monthFuel = monthEv.reduce((s, e) => s + (Number(e.fuelSum) > 0 && Number(e.fuelPrice) > 0 ? Number(e.fuelSum) / Number(e.fuelPrice) : 0), 0);
+    $('kpiMonth').textContent = fmt(monthSum, 0) + ' тг';
+    $('kpiFuel').textContent = uses ? fmt(monthFuel, 1) + ' л' : '—';
+
+    const t = C.totals(c.events, c.repairs || [], c.engine, c.startOdometer, c.tankVolume);
+    const cons = t.litersPer100 !== null && t.litersPer100 !== undefined
+      ? fmt(t.litersPer100, 1) + ' л/100 км'
+      : (t.consumedPerKm !== null && t.consumedPerKm !== undefined ? fmt(t.consumedPerKm, 2) + ' тг/км' : '—');
+    $('kpiConsLabel').textContent = (t.litersPer100 !== null && t.litersPer100 !== undefined) ? 'Средний расход' : 'Расход, тг/км';
+    $('kpiCons').textContent = cons;
+    $('kpiRepairs').textContent = fmt(t.paidRepairs, 0) + ' тг';
+
+    const recent = list.slice().reverse().slice(0, 5);
+    $('dashRecent').innerHTML = recent.length ? recent.map((e) => {
+      const isFuel = Number(e.fuelSum) > 0;
+      const isElec = Number(e.elecSum) > 0;
+      const title = isFuel ? 'Заправка' + (e.fuelGrade ? ' ' + esc(e.fuelGrade) : '') : (isElec ? 'Зарядка' : 'Запись');
+      const amount = Number(e.fuelSum || 0) + Number(e.elecSum || 0);
+      return `<div class="rec">
+        <div class="rec-ico ${isFuel ? 'f' : 'e'}"><span class="ri ri-${isFuel ? 'fuel' : (isElec ? 'bolt' : 'tool')}" aria-hidden="true"></span></div>
+        <div class="rec-main"><b>${title}</b><span>${esc(e.station || '—')} · ${fmt(+e.odometer)} км</span></div>
+        <div class="rec-side"><b>${fmt(amount, 0)} тг</b><span>${fmtDate(e.date)}</span></div>
+      </div>`;
+    }).join('') : '<div class="hint">Записей пока нет</div>';
+
+    // График: сумма за последние 6 месяцев
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), label: d.toLocaleDateString('ru-RU', { month: 'short' }) });
+    }
+    const sums = months.map((m) => list.filter((e) => monthKey(e.date) === m.key).reduce((s, e) => s + Number(e.fuelSum || 0) + Number(e.elecSum || 0), 0));
+    const maxV = Math.max(1, ...sums);
+    const W = 600, H = 220, pad = 34, step = (W - pad * 2) / 5;
+    const pts = sums.map((v, i) => [pad + i * step, H - 30 - (v / maxV) * (H - 60)]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const area = line + ` L${pts[5][0].toFixed(1)},${H - 30} L${pts[0][0].toFixed(1)},${H - 30} Z`;
+    $('dashChart').innerHTML = `
+      <defs><linearGradient id="dashFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1f5fd6" stop-opacity=".22"/><stop offset="1" stop-color="#1f5fd6" stop-opacity="0"/></linearGradient></defs>
+      <path d="${area}" fill="url(#dashFill)"/>
+      <path d="${line}" fill="none" stroke="#1f5fd6" stroke-width="3" stroke-linejoin="round"/>
+      ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5" fill="#fff" stroke="#1f5fd6" stroke-width="2.5"/><text x="${p[0].toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ax">${months[i].label}</text><text x="${p[0].toFixed(1)}" y="${(p[1] - 12).toFixed(1)}" text-anchor="middle" class="vl">${sums[i] ? fmt(sums[i], 0) : ''}</text>`).join('')}`;
+  }
+
   function render() {
     renderHeaderLogo();
     ensureCarLogos();
@@ -895,6 +1112,7 @@
     document.body.dataset.engine = c ? c.engine : 'hybrid';
     renderCars();
     renderJournal();
+    renderDash();
     renderRepairs();
     renderTotals();
     renderChart();
