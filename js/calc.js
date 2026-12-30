@@ -75,8 +75,11 @@
 
       const problems = [];
       if (km <= 0) problems.push('пробег ≤ 0');
-      if (useF && fuelL < 0) problems.push('отрицательный расход топлива');
-      if (useE && elecKwh < 0) problems.push('отрицательный расход заряда');
+      // Гибрид: топливо и заряд считаются суммой (как в исходной таблице: «Расход тг/км» = ГСМ + ЭЭ),
+      // поэтому небольшой минус по одному ресурсу не отменяет отрезок, важен итог.
+      if (useF && !useE && fuelL < 0) problems.push('отрицательный расход топлива');
+      if (useE && !useF && elecKwh < 0) problems.push('отрицательный расход заряда');
+      if (useF && useE && fuelCost + elecCost < 0) problems.push('суммарный расход отрицательный');
       const valid = problems.length === 0;
 
       let litersPer100 = null;
