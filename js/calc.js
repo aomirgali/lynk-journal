@@ -53,39 +53,86 @@
     };
   }
 
-  /** Отрезки между соседними записями; учитываются только ресурсы, которые есть у данного двигателя. */
+  /**
+   * Отрезки между соседними записями (по пробегу).
+   * Стоимость — по реальным покупкам: литры топлива и кВт·ч батареи берутся из запасов по очереди
+   * (FIFO). Каждая заправка и зарядка добавляет запас по своей цене.
+   * Гибрид: если батарея заряжена двигателем (минус по заряду), эта энергия добавляется в запас
+   * без своей цены — топливо, сожжённое на неё, уже учтено в расходе топлива.
+   * Остатки в записях (до заправки/зарядки) сверяются с запасами, поэтому расхождения не накапливаются.
+   */
   function computeSegments(events, engine) {
     const eng = engine || 'hybrid';
     const useF = usesFuel(eng);
     const useE = usesElec(eng);
+    const hybrid = eng === 'hybrid';
     const list = sortEvents(events);
     const segments = [];
+    const fuelLots = [];   // [{ q: литры, p: цена за литр }]
+    const elecLots = [];   // [{ q: кВт·ч, p: цена за кВт·ч }]
+    const total = (lots) => lots.reduce((s, l) => s + l.q, 0);
+    const push = (lots, q, p) => { if (q > 1e-9) lots.push({ q, p }); };
+    // Списать q из запаса по порядку; если запаса не хватило — по цене fallback
+    const take = (lots, q, fallback) => {
+      let cost = 0;
+      let left = q;
+      while (left > 1e-9 && lots.length) {
+        const lot = lots[0];
+        const t = Math.min(lot.q, left);
+        cost += t * lot.p;
+        lot.q -= t;
+        left -= t;
+        if (lot.q <= 1e-9) lots.shift();
+      }
+      if (left > 1e-9) cost += left * fallback;
+      return cost;
+    };
+    // Привести запас к остатку, записанному в записи
+    const sync = (lots, target, price) => {
+      const diff = target - total(lots);
+      if (diff > 1e-9) push(lots, diff, price);
+      else if (diff < -1e-9) take(lots, -diff, price);
+    };
+
     for (let i = 0; i < list.length - 1; i++) {
       const a = list[i];
       const b = list[i + 1];
+      const fuelPrice = num(a.fuelPrice);
+      const elecPrice = num(a.elecPrice);
+      if (useF) sync(fuelLots, num(a.fuelLeftBefore), fuelPrice);
+      if (useE) sync(elecLots, num(a.elecLeftBefore), elecPrice);
       const st = afterState(a);
+      if (useF) push(fuelLots, st.fuelAdded, fuelPrice);
+      if (useE) push(elecLots, st.elecAdded, elecPrice);
+
       const km = num(b.odometer) - num(a.odometer);
       const fuelL = useF ? st.fuelAfter - num(b.fuelLeftBefore) : 0;
       const elecKwh = useE ? st.elecAfter - num(b.elecLeftBefore) : 0;
-      const fuelPrice = num(a.fuelPrice);
-      const elecPrice = num(a.elecPrice);
-      const fuelCost = useF ? fuelL * fuelPrice : 0;
-      const elecCost = useE ? elecKwh * elecPrice : 0;
-      const elecLiters = eng === 'hybrid' && fuelPrice > 0 ? elecCost / fuelPrice : 0;
+
+      let fuelCost = 0;
+      let elecCost = 0;
+      if (useF) {
+        if (fuelL > 0) fuelCost = take(fuelLots, fuelL, fuelPrice);
+        else if (fuelL < 0) push(fuelLots, -fuelL, fuelPrice);   // остаток вырос без заправки: расхождение
+      }
+      if (useE) {
+        if (elecKwh > 0) elecCost = take(elecLots, elecKwh, elecPrice);
+        else if (elecKwh < 0) push(elecLots, -elecKwh, 0);      // батарея заряжена двигателем: уже оплачено топливом
+      }
+      const elecLiters = hybrid && fuelPrice > 0 ? elecCost / fuelPrice : 0;
 
       const problems = [];
+      const warnings = [];
       if (km <= 0) problems.push('пробег ≤ 0');
-      // Гибрид: топливо и заряд считаются суммой (как в исходной таблице: «Расход тг/км» = ГСМ + ЭЭ),
-      // поэтому небольшой минус по одному ресурсу не отменяет отрезок, важен итог.
-      if (useF && !useE && fuelL < 0) problems.push('отрицательный расход топлива');
-      if (useE && !useF && elecKwh < 0) problems.push('отрицательный расход заряда');
-      if (useF && useE && fuelCost + elecCost < 0) problems.push('суммарный расход отрицательный');
+      if (!hybrid && useF && fuelL < 0) problems.push('отрицательный расход топлива');
+      if (!hybrid && useE && elecKwh < 0) problems.push('отрицательный расход заряда');
+      if (hybrid && fuelL < 0) warnings.push('остаток топлива вырос без заправки');
       const valid = problems.length === 0;
 
       let litersPer100 = null;
       if (valid) {
         if (eng === 'petrol' || eng === 'diesel') litersPer100 = (fuelL * 100) / km;
-        if (eng === 'hybrid') litersPer100 = ((fuelL + elecLiters) * 100) / km;
+        if (hybrid) litersPer100 = ((fuelL + elecLiters) * 100) / km;
       }
 
       segments.push({
@@ -97,7 +144,7 @@
         fuelPer100: valid && useF ? (fuelL * 100) / km : null,
         kwhPer100: valid && useE ? (elecKwh * 100) / km : null,
         tengePerKm: valid ? (fuelCost + elecCost) / km : null,
-        valid, problems,
+        valid, problems, warnings,
       });
     }
     return segments;

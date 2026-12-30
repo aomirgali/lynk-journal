@@ -209,7 +209,7 @@
         <td class="hyb">${fmt(s.fuelPer100, 2)}</td>
         <td class="elec">${fmt(s.kwhPer100, 2)}</td>
         <td class="${tengeClass(s, avgByMonth)}">${fmt(s.tengePerKm, 2)}</td>
-        <td class="l">${s.valid ? '<span class="pill">учтён</span>' : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`}</td></tr>`).join('');
+        <td class="l">${s.valid ? '<span class="pill">учтён</span>' : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`}${(s.warnings || []).map((w) => ` <span class="pill">${esc(w)}</span>`).join('')}</td></tr>`).join('');
   }
 
   // ---------- Ремонты ----------
