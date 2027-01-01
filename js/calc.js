@@ -66,9 +66,10 @@
    * Запись «бак полный (100% по щитку)» (fuelFull / elecFull): точный остаток неизвестен, поэтому
    * он берётся из предыдущей записи (расход на отрезке не измерен, считаем 0), а не из 60 л «по паспорту».
    */
-  function computeSegments(events, engine, tank) {
+  function computeSegments(events, engine, tank, battery) {
     const eng = engine || 'hybrid';
     const cap = num(tank) > 0 ? num(tank) : Infinity;   // объём бака: остаток выше бака — ошибка ввода
+    const batt = num(battery) > 0 ? num(battery) : Infinity;  // ёмкость батареи: то же правило для кВт·ч
     const useF = usesFuel(eng);
     const useE = usesElec(eng);
     const hybrid = eng === 'hybrid';
@@ -109,12 +110,16 @@
       // Остаток вводится по стрелке и приблизителен: если остаток + заправка не влезают в бак,
       // остаток был меньше. Уменьшаем его до (бак − заправка). Для «нескольких заправок» не трогаем.
       if (!a.multiRefuel && Number.isFinite(cap)) leftFuelA = Math.min(leftFuelA, Math.max(0, cap - st.fuelAdded));
-      const leftElecA = (i > 0 && a.elecFull) ? prevElecAfter : num(a.elecLeftBefore);
+      let leftElecA = (i > 0 && a.elecFull) ? prevElecAfter : num(a.elecLeftBefore);
+      // Остаток заряда тоже приблизителен: если остаток + зарядка не влезают в батарею, остаток был меньше
+      if (!a.multiRefuel && Number.isFinite(batt)) leftElecA = Math.min(leftElecA, Math.max(0, batt - st.elecAdded));
+      const capE = a.multiRefuel ? Infinity : batt;
+      const elecExcess = Math.max(0, leftElecA + st.elecAdded - capE);   // заряд выше батареи
       // Несколько заправок без учёта: сумма и литры реальны, бак тут не ограничивает
       const capA = a.multiRefuel ? Infinity : cap;
       const fuelExcess = Math.max(0, leftFuelA + st.fuelAdded - capA);   // объём выше бака
       const fuelAfterA = Math.min(capA, leftFuelA + st.fuelAdded);
-      const elecAfterA = leftElecA + st.elecAdded;
+      const elecAfterA = Math.min(capE, leftElecA + st.elecAdded);
       prevFuelAfter = fuelAfterA;
       prevElecAfter = elecAfterA;
       const leftFuelB = Math.min(cap, b.fuelFull ? fuelAfterA : num(b.fuelLeftBefore));
@@ -126,6 +131,7 @@
       // Остаток выше бака: лишний объём списываем из запаса без расхода и обрезаем до бака
       if (useF && fuelExcess > 1e-9) take(fuelPool, fuelExcess, 0);
       if (useE) push(elecPool, st.elecAdded, elecPrice);
+      if (useE && elecExcess > 1e-9) take(elecPool, elecExcess, 0);   // лишнее сверх батареи: без стоимости
 
       const km = num(b.odometer) - num(a.odometer);
       const fuelL = useF ? fuelAfterA - leftFuelB : 0;
@@ -182,10 +188,10 @@
    * (FIFO по ценам покупок). Тг/км считается только у закрытого периода (конец — тоже граница)
    * и только если все отрезки периода учтены. Открытый период (после последней заправки) — без тг/км.
    */
-  function computePeriods(events, engine, tank) {
+  function computePeriods(events, engine, tank, battery) {
     const eng = engine || 'hybrid';
     const hybrid = eng === 'hybrid';
-    const segs = computeSegments(events, eng, tank);
+    const segs = computeSegments(events, eng, tank, battery);
     const groups = [];
     let cur = [];
     segs.forEach((s, idx) => {
@@ -226,10 +232,10 @@
    *  costPerKm — фактические оплаты (топливо + электро + ремонты) / пробег по одометру
    *  litersPer100 — среднее по отрезкам без ошибок (для бензина — только литры, для гибрида — с зарядом)
    */
-  function totals(events, repairs, engine, startOdometer, tank) {
+  function totals(events, repairs, engine, startOdometer, tank, battery) {
     const eng = engine || 'hybrid';
     const list = sortEvents(events);
-    const segments = computeSegments(list, eng, tank);
+    const segments = computeSegments(list, eng, tank, battery);
     const paidFuel = list.reduce((s, e) => s + num(e.fuelSum), 0);
     const paidElec = list.reduce((s, e) => s + num(e.elecSum), 0);
     const paidRepairs = (repairs || []).reduce((s, r) => s + num(r.cost), 0);

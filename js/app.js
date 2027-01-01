@@ -191,7 +191,7 @@
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
     stationListFor('');
 
-    const periods = C.computePeriods(c.events, c.engine, c.tankVolume).slice().reverse();
+    const periods = C.computePeriods(c.events, c.engine, c.tankVolume, c.batteryKwh).slice().reverse();
     const avgByMonth = monthlyAvgTenge(periods);
     $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период (заправка/зарядка → следующая)</th><th class="l">Место</th><th>Пробег, км (от → до)</th>
@@ -245,7 +245,7 @@
     const to = $('totTo').value || null;
     const events = C.inPeriod(c.events, from, to);
     const repairs = c.repairs.filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
-    const t = C.totals(events, repairs, c.engine, c.startOdometer, c.tankVolume);
+    const t = C.totals(events, repairs, c.engine, c.startOdometer, c.tankVolume, c.batteryKwh);
     const eng = c.engine;
     const card = (label, value, unit, hero) => `<div class="card ${hero ? 'hero' : ''}">
       <div class="label">${label}</div><div class="value">${value}</div><div class="unit">${unit}</div></div>`;
@@ -313,7 +313,7 @@
     const from = $('chartFrom').value || null;
     const to = $('chartTo').value || null;
     const events = C.inPeriod(c.events, from, to);
-    const periods = C.computePeriods(events, c.engine, c.tankVolume);
+    const periods = C.computePeriods(events, c.engine, c.tankVolume, c.batteryKwh);
     const pts = C.series(periods, metric);
     const label = METRICS[metric].label;
 
@@ -1070,7 +1070,7 @@
     $('kpiMonth').textContent = fmt(monthSum, 0) + ' тг';
     $('kpiFuel').textContent = uses ? fmt(monthFuel, 1) + ' л' : '—';
 
-    const t = C.totals(c.events, c.repairs || [], c.engine, c.startOdometer, c.tankVolume);
+    const t = C.totals(c.events, c.repairs || [], c.engine, c.startOdometer, c.tankVolume, c.batteryKwh);
     const cons = t.litersPer100 !== null && t.litersPer100 !== undefined
       ? fmt(t.litersPer100, 1) + ' л/100 км'
       : (t.consumedPerKm !== null && t.consumedPerKm !== undefined ? fmt(t.consumedPerKm, 2) + ' тг/км' : '—');
