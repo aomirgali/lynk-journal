@@ -191,25 +191,30 @@
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
     stationListFor('');
 
-    const segs = C.computeSegments(c.events, c.engine, c.tankVolume).slice().reverse();
-    const avgByMonth = monthlyAvgTenge(segs);
+    const periods = C.computePeriods(c.events, c.engine, c.tankVolume).slice().reverse();
+    const avgByMonth = monthlyAvgTenge(periods);
     $('segmentsTable').innerHTML = `<tr>
-      <th class="l">Период</th><th class="l">Место</th><th>Пробег, км</th>
+      <th class="l">Период (заправка/зарядка → следующая)</th><th class="l">Место</th><th>Пробег, км (от → до)</th>
       <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд, л (эквив.)</th>
       <th class="fuel">Расход, л/100 км</th><th class="hyb">Топливо, л/100 км</th><th class="elec">Заряд, кВт·ч/100 км</th>
       <th>Расход, тг/км</th><th class="l">Статус</th></tr>` +
-      segs.map((s) => `<tr class="${s.valid ? '' : 'bad'}">
-        <td class="l">${fmtDate(s.fromDate)} → ${fmtDate(s.toDate)}</td>
-        <td class="l">${esc(s.station)}</td>
-        <td>${fmt(s.km)}</td>
-        <td class="fuel">${fmt(s.fuelL, 2)}</td>
-        <td class="elec">${fmt(s.elecKwh, 2)}</td>
-        <td class="hyb">${fmt(s.elecLiters, 2)}</td>
-        <td class="fuel">${fmt(s.litersPer100, 2)}</td>
-        <td class="hyb">${fmt(s.fuelPer100, 2)}</td>
-        <td class="elec">${fmt(s.kwhPer100, 2)}</td>
-        <td class="${tengeClass(s, avgByMonth)}">${fmt(s.tengePerKm, 2)}</td>
-        <td class="l">${s.valid ? '<span class="pill">учтён</span>' : `<span class="pill bad">${esc(s.problems.join(', '))}</span>`}${(s.warnings || []).map((w) => ` <span class="pill">${esc(w)}</span>`).join('')}</td></tr>`).join('');
+      periods.map((p) => {
+        const status = !p.valid
+          ? `<span class="pill bad">${esc(p.problems.join(', '))}</span>`
+          : (p.closed ? '<span class="pill">учтён</span>' : '<span class="pill">в пути</span>');
+        return `<tr class="${p.valid ? '' : 'bad'}">
+        <td class="l">${fmtDate(p.fromDate)} → ${p.closed ? fmtDate(p.toDate) : 'сейчас'}</td>
+        <td class="l">${esc(p.station)}</td>
+        <td>${fmt(p.fromOdo)} → ${fmt(p.toOdo)} <span class="muted">(${fmt(p.km)} км)</span></td>
+        <td class="fuel">${fmt(p.fuelL, 2)}</td>
+        <td class="elec">${fmt(p.elecKwh, 2)}</td>
+        <td class="hyb">${fmt(p.elecLiters, 2)}</td>
+        <td class="fuel">${fmt(p.litersPer100, 2)}</td>
+        <td class="hyb">${fmt(p.fuelPer100, 2)}</td>
+        <td class="elec">${fmt(p.kwhPer100, 2)}</td>
+        <td class="${tengeClass(p, avgByMonth)}">${fmt(p.tengePerKm, 2)}</td>
+        <td class="l">${status}</td></tr>`;
+      }).join('');
   }
 
   // ---------- Ремонты ----------
@@ -308,8 +313,8 @@
     const from = $('chartFrom').value || null;
     const to = $('chartTo').value || null;
     const events = C.inPeriod(c.events, from, to);
-    const segs = C.computeSegments(events, c.engine, c.tankVolume);
-    const pts = C.series(segs, metric);
+    const periods = C.computePeriods(events, c.engine, c.tankVolume);
+    const pts = C.series(periods, metric);
     const label = METRICS[metric].label;
 
     if (!pts.length) {

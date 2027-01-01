@@ -60,9 +60,8 @@
    * (FIFO), каждая заправка и зарядка добавляет запас по своей цене. Энергия, которую батарея получила
    * от двигателя (гибрид), идёт в запас без своей цены: топливо, сожжённое на неё, уже учтено.
    *
-   * Распределение по километрам: период — от одной заправки (бензин, гибрид) или зарядки (электро)
-   * до следующей. Стоимость всех отрезков периода делится на их общий пробег, поэтому расход на
-   * километр одинаков внутри периода и не «прыгает» в один отрезок.
+   * Периоды: граница — запись с заправкой или зарядкой (бензин — только заправка, электро — только
+   * зарядка, гибрид — любая). Тг/км периода считает computePeriods по его пробегу от границы до границы.
    *
    * Запись «бак полный (100% по щитку)» (fuelFull / elecFull): точный остаток неизвестен, поэтому
    * он берётся из предыдущей записи (расход на отрезке не измерен, считаем 0), а не из 60 л «по паспорту».
@@ -99,6 +98,8 @@
       else if (diff < -1e-9) take(lots, -diff, price);
     };
 
+    // Граница периода: заправка (если топливо используется) или зарядка (если используется электро)
+    const isBoundary = (ev) => (useF && num(ev.fuelSum) > 0) || (useE && num(ev.elecSum) > 0);
     let prevFuelAfter = 0;
     let prevElecAfter = 0;
     for (let i = 0; i < list.length - 1; i++) {
@@ -148,8 +149,7 @@
       if (!hybrid && useE && elecKwh < 0) problems.push('отрицательный расход заряда');
       if (hybrid && fuelL < 0) warnings.push('остаток топлива вырос без заправки');
       const valid = problems.length === 0;
-      // Период начинается с заправки (или зарядки для электро) в записи a
-      const startsPeriod = useF ? num(a.fuelSum) > 0 : num(a.elecSum) > 0;
+      const startsPeriod = isBoundary(a);
 
       let litersPer100 = null;
       if (valid) {
@@ -160,35 +160,64 @@
       segments.push({
         from: a.id, to: b.id,
         fromDate: a.date, toDate: b.date,
+        fromOdo: num(a.odometer), toOdo: num(b.odometer),
         station: a.station || '',
         km, fuelL, elecKwh, fuelCost, elecCost, elecLiters,
         litersPer100,
         fuelPer100: valid && useF ? (fuelL * 100) / km : null,
         kwhPer100: valid && useE ? (elecKwh * 100) / km : null,
-        tengePerKm: null,
         tengeRaw: valid ? (fuelCost + elecCost) / km : null,
         valid, problems, warnings,
-        _startsPeriod: startsPeriod,
+        startsPeriod,
+        endsPeriod: isBoundary(b),
       });
     }
+    return segments;
+  }
 
-    // Распределение по километрам внутри периода
-    const periods = [];
+  /**
+   * Периоды «заправка/зарядка → заправка/зарядка» (граница — см. computeSegments).
+   * Пробег периода — разница одометра между его границами. Стоимость — сумма стоимости отрезков
+   * (FIFO по ценам покупок). Тг/км считается только у закрытого периода (конец — тоже граница)
+   * и только если все отрезки периода учтены. Открытый период (после последней заправки) — без тг/км.
+   */
+  function computePeriods(events, engine, tank) {
+    const eng = engine || 'hybrid';
+    const hybrid = eng === 'hybrid';
+    const segs = computeSegments(events, eng, tank);
+    const groups = [];
     let cur = [];
-    segments.forEach((s, idx) => {
-      if (idx > 0 && s._startsPeriod) { periods.push(cur); cur = []; }
+    segs.forEach((s, idx) => {
+      if (idx > 0 && s.startsPeriod) { groups.push(cur); cur = []; }
       cur.push(s);
     });
-    if (cur.length) periods.push(cur);
-    periods.forEach((group) => {
-      const ok = group.filter((s) => s.valid);
-      const cost = ok.reduce((x, s) => x + s.fuelCost + s.elecCost, 0);
-      const km = ok.reduce((x, s) => x + s.km, 0);
-      const rate = km > 0 ? cost / km : null;
-      ok.forEach((s) => { s.tengePerKm = rate; });
+    if (cur.length) groups.push(cur);
+    const per100 = (x, km) => (km > 0 ? (x * 100) / km : null);
+    return groups.map((g) => {
+      const first = g[0];
+      const last = g[g.length - 1];
+      const km = last.toOdo - first.fromOdo;
+      const fuelL = g.reduce((s, x) => s + x.fuelL, 0);
+      const elecKwh = g.reduce((s, x) => s + x.elecKwh, 0);
+      const elecLiters = g.reduce((s, x) => s + x.elecLiters, 0);
+      const cost = g.reduce((s, x) => s + x.fuelCost + x.elecCost, 0);
+      const valid = g.every((x) => x.valid);
+      const closed = last.endsPeriod;
+      const problems = [...new Set(g.flatMap((x) => x.problems))];
+      return {
+        from: first.from, to: last.to,
+        fromDate: first.fromDate, toDate: last.toDate,
+        fromOdo: first.fromOdo, toOdo: last.toOdo,
+        station: first.station,
+        km, fuelL, elecKwh, elecLiters, cost,
+        litersPer100: valid && usesFuel(eng) && km > 0
+          ? per100(hybrid ? fuelL + elecLiters : fuelL, km) : null,
+        fuelPer100: valid && usesFuel(eng) ? per100(fuelL, km) : null,
+        kwhPer100: valid && usesElec(eng) ? per100(elecKwh, km) : null,
+        tengePerKm: valid && closed && km > 0 ? cost / km : null,
+        closed, valid, problems,
+      };
     });
-    segments.forEach((s) => { delete s._startsPeriod; });
-    return segments;
   }
 
   /**
@@ -250,7 +279,7 @@
       .map((s) => ({ date: s.toDate, value: s[metric], km: s.km }));
   }
 
-  const api = { ENGINES, computeSegments, totals, inPeriod, series, afterState, sortEvents, usesFuel, usesElec };
+  const api = { ENGINES, computeSegments, computePeriods, totals, inPeriod, series, afterState, sortEvents, usesFuel, usesElec };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FuelCalc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
