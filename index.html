@@ -31,12 +31,12 @@
   h2 { font-size:17px; margin:20px 0 8px; }
   table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:visible; font-size:14px; }
   th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-  th { white-space:normal; line-height:1.25; vertical-align:bottom; }
+  th { white-space:normal; line-height:1.25; vertical-align:middle; text-align:center; }
   td.l { white-space:normal; }
   /* Компьютер и планшет: таблица занимает ширину экрана, заголовки переносятся, шапка остаётся видимой при прокрутке */
   @media (min-width:641px) {
     .scroll { overflow:visible; }
-    table tr:first-child th { position:sticky; top:calc(var(--hdr, 64px) + var(--formH, 0px)); z-index:3; box-shadow:0 1px 0 var(--line); }
+    table tr:first-child th { position:sticky; top:calc(var(--hdr, 64px) + var(--formH, 0px)); z-index:3; box-shadow:inset 0 -2px 0 rgba(62,242,255,.5); }
   }
   @media (min-width:641px) and (max-width:1100px) {
     table { font-size:12px; }
@@ -255,7 +255,8 @@
   .card.hero .value { background:linear-gradient(90deg,#fff,var(--accent)); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .scroll { background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:clip; }
   table { background:transparent; font-size:13px; }
-  th { background:var(--panel-2); color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-size:10px; font-weight:700; border-bottom:1px solid var(--line); }
+  th { background:linear-gradient(180deg, rgba(44,78,140,.6), rgba(14,24,44,.94)); color:#d6ebff; text-transform:uppercase; letter-spacing:.6px; font-size:11px; font-weight:700; box-shadow:inset 0 -2px 0 rgba(62,242,255,.5); text-align:center; vertical-align:middle; padding:12px 10px; }
+  th.l { text-align:left; }
   th, td { border-bottom:1px solid var(--line); color:var(--ink); }
   tbody tr:hover td { background:rgba(62,242,255,.06); }
   tbody tr.row-sel td { background:rgba(62,242,255,.18); }
@@ -529,8 +530,8 @@
           <div class="dash-photo empty" id="dashPhotoBox"><img id="dashPhoto" alt=""><span class="credit">Фото: Wikimedia Commons</span><button class="btn ghost photo-gen" id="dashGenPhoto" type="button">🔄 Другое фото</button></div>
         </div>
         <div class="dash-kpis">
-          <div class="card kpi"><span class="kpi-ico k1" aria-hidden="true"></span><div class="kpi-k">Расходы за месяц</div><div class="kpi-v" id="kpiMonth">—</div></div>
-          <div class="card kpi"><span class="kpi-ico k2" aria-hidden="true"></span><div class="kpi-k">Топливо за месяц</div><div class="kpi-v" id="kpiFuel">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k1" aria-hidden="true"></span><div class="kpi-k">Расходы с начала месяца</div><div class="kpi-v" id="kpiMonth">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k2" aria-hidden="true"></span><div class="kpi-k">Топливо с начала месяца</div><div class="kpi-v" id="kpiFuel">—</div></div>
           <div class="card kpi"><span class="kpi-ico k3" aria-hidden="true"></span><div class="kpi-k" id="kpiConsLabel">Средний расход</div><div class="kpi-v" id="kpiCons">—</div></div>
           <div class="card kpi"><span class="kpi-ico k4" aria-hidden="true"></span><div class="kpi-k">Ремонты всего</div><div class="kpi-v" id="kpiRepairs">—</div></div>
         </div>
