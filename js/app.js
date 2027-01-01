@@ -257,7 +257,7 @@
         <td class="hyb">${fmt(p.fuelPer100, 2)}</td>
         <td class="elec">${fmt(p.kwhPer100, 2)}</td>
         <td class="${tengeClass(p, avgByMonth)}">${fmt(p.tengePerKm, 2)}</td>
-        <td class="l">${status}</td><td class="act"><button class="btn small ghost" data-edit="${p.from}">Изм. начала</button></td></tr>`;
+        <td class="l">${status}</td><td class="act"><button class="btn small ghost" data-edit="${p.from}">Изменить</button></td></tr>`;
       }).join('');
   }
 
