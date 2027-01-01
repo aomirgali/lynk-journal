@@ -97,41 +97,43 @@
 
     // Граница периода: заправка (если топливо используется) или зарядка (если используется электро)
     const isBoundary = (ev) => (useF && num(ev.fuelSum) > 0) || (useE && num(ev.elecSum) > 0);
-    let prevFuelAfter = 0;
-    let prevElecAfter = 0;
+    // Уровень перед каждой записью (до заправки/зарядки). Остаток вводится приблизительно. Если остаток
+    // плюс заправка не помещаются в бак (батарею), реальный остаток был меньше: лишнее было израсходовано
+    // раньше, то есть на отрезке до этой записи. Поэтому уровень снижаем до (бак − заправка), а разница
+    // попадает в расход предыдущего отрезка, а не списывается без стоимости. Для «нескольких заправок» не трогаем.
+    const preFuel = [];
+    const preElec = [];
+    let afterFuel = 0;
+    let afterElec = 0;
+    list.forEach((ev, i) => {
+      const st = afterState(ev);
+      let pf = (i > 0 && ev.fuelFull) ? afterFuel : num(ev.fuelLeftBefore);
+      if (!ev.multiRefuel && Number.isFinite(cap)) pf = Math.min(pf, Math.max(0, cap - st.fuelAdded));
+      let pe = (i > 0 && ev.elecFull) ? afterElec : num(ev.elecLeftBefore);
+      if (!ev.multiRefuel && Number.isFinite(batt)) pe = Math.min(pe, Math.max(0, batt - st.elecAdded));
+      preFuel.push(pf);
+      preElec.push(pe);
+      afterFuel = pf + st.fuelAdded;
+      afterElec = pe + st.elecAdded;
+    });
+
     for (let i = 0; i < list.length - 1; i++) {
       const a = list[i];
       const b = list[i + 1];
       const fuelPrice = num(a.fuelPrice);
       const elecPrice = num(a.elecPrice);
       const st = afterState(a);
-
-      let leftFuelA = Math.min(cap, (i > 0 && a.fuelFull) ? prevFuelAfter : num(a.fuelLeftBefore));
-      // Остаток вводится по стрелке и приблизителен: если остаток + заправка не влезают в бак,
-      // остаток был меньше. Уменьшаем его до (бак − заправка). Для «нескольких заправок» не трогаем.
-      if (!a.multiRefuel && Number.isFinite(cap)) leftFuelA = Math.min(leftFuelA, Math.max(0, cap - st.fuelAdded));
-      let leftElecA = (i > 0 && a.elecFull) ? prevElecAfter : num(a.elecLeftBefore);
-      // Остаток заряда тоже приблизителен: если остаток + зарядка не влезают в батарею, остаток был меньше
-      if (!a.multiRefuel && Number.isFinite(batt)) leftElecA = Math.min(leftElecA, Math.max(0, batt - st.elecAdded));
-      const capE = a.multiRefuel ? Infinity : batt;
-      const elecExcess = Math.max(0, leftElecA + st.elecAdded - capE);   // заряд выше батареи
-      // Несколько заправок без учёта: сумма и литры реальны, бак тут не ограничивает
-      const capA = a.multiRefuel ? Infinity : cap;
-      const fuelExcess = Math.max(0, leftFuelA + st.fuelAdded - capA);   // объём выше бака
-      const fuelAfterA = Math.min(capA, leftFuelA + st.fuelAdded);
-      const elecAfterA = Math.min(capE, leftElecA + st.elecAdded);
-      prevFuelAfter = fuelAfterA;
-      prevElecAfter = elecAfterA;
-      const leftFuelB = Math.min(cap, b.fuelFull ? fuelAfterA : num(b.fuelLeftBefore));
-      const leftElecB = b.elecFull ? elecAfterA : num(b.elecLeftBefore);
+      const leftFuelA = preFuel[i];
+      const leftElecA = preElec[i];
+      const fuelAfterA = leftFuelA + st.fuelAdded;
+      const elecAfterA = leftElecA + st.elecAdded;
+      const leftFuelB = preFuel[i + 1];
+      const leftElecB = preElec[i + 1];
 
       if (useF) sync(fuelPool, leftFuelA, fuelPrice);
       if (useE) sync(elecPool, leftElecA, elecPrice);
       if (useF) push(fuelPool, st.fuelAdded, fuelPrice);
-      // Остаток выше бака: лишний объём списываем из запаса без расхода и обрезаем до бака
-      if (useF && fuelExcess > 1e-9) take(fuelPool, fuelExcess, 0);
       if (useE) push(elecPool, st.elecAdded, elecPrice);
-      if (useE && elecExcess > 1e-9) take(elecPool, elecExcess, 0);   // лишнее сверх батареи: без стоимости
 
       const km = num(b.odometer) - num(a.odometer);
       const fuelL = useF ? fuelAfterA - leftFuelB : 0;
