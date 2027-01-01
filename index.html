@@ -462,7 +462,9 @@
     header nav button[data-tab=totals]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10M10 20V4M16 20v-7M22 20H2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10M10 20V4M16 20v-7M22 20H2'/%3E%3C/svg%3E") center/contain no-repeat; }
     header nav button[data-tab=chart]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E") center/contain no-repeat; }
     header nav button[data-tab=cars]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14M4 17v-5l2-5h12l2 5v5'/%3E%3Cpath d='M7 17v2M17 17v2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14M4 17v-5l2-5h12l2 5v5'/%3E%3Cpath d='M7 17v2M17 17v2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat; }
-.check-row{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:.9em}
+.check-row{grid-column:1/-1;flex-direction:row;gap:8px;align-items:center;font-size:.9em}
+.check-row input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}
+.check-row span{color:var(--ink)}
 </style>
 </head>
 <body data-engine="hybrid">
@@ -559,7 +561,7 @@
             <div id="stationList" class="combo-list hidden" role="listbox"></div>
           </span>
         </label>
-        <label class="check-row"><input type="checkbox" name="multiRefuel"> Несколько заправок: сумма за все, пропущенные заправки (учёт был у другого водителя)</label>
+        <label class="check-row"><input type="checkbox" name="multiRefuel"><span>Несколько заправок (пропущены)</span></label>
         <label data-engine-field="fuel hybrid">Заправка
           <span class="unitRow">
             <input type="number" name="fuelSum" step="0.01" min="0" value="0" inputmode="decimal">
