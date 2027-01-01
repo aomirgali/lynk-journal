@@ -1097,8 +1097,21 @@
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       months.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), label: d.toLocaleDateString('ru-RU', { month: 'short' }) });
     }
-    const sums = months.map((m) => list.filter((e) => monthKey(e.date) === m.key).reduce((s, e) => s + Number(e.fuelSum || 0) + Number(e.elecSum || 0), 0));
+    // Общий расход, тг/км (топливо + заряд) по месяцам. Отрезок относится к месяцу его конца.
+    const monthAgg = {};
+    C.computeSegments(list, c.engine, c.tankVolume, c.batteryKwh).forEach((s) => {
+      if (!s.valid || !(s.km > 0)) return;
+      const k = monthKey(s.toDate);
+      const a = monthAgg[k] || (monthAgg[k] = { cost: 0, km: 0 });
+      a.cost += s.fuelCost + s.elecCost; a.km += s.km;
+    });
+    const vals = months.map((m) => {
+      const a = monthAgg[m.key];
+      return a ? a.cost / a.km : null;
+    });
+    const sums = vals.map((v) => (v === null ? 0 : v));
     const maxV = Math.max(1, ...sums);
+    $('dashChartTitle').textContent = 'Расход, тг/км за 6 месяцев';
     const W = 600, H = 220, pad = 34, step = (W - pad * 2) / 5;
     const pts = sums.map((v, i) => [pad + i * step, H - 30 - (v / maxV) * (H - 60)]);
     const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
@@ -1107,7 +1120,7 @@
       <defs><linearGradient id="dashFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1f5fd6" stop-opacity=".22"/><stop offset="1" stop-color="#1f5fd6" stop-opacity="0"/></linearGradient></defs>
       <path d="${area}" fill="url(#dashFill)"/>
       <path d="${line}" fill="none" stroke="#1f5fd6" stroke-width="3" stroke-linejoin="round"/>
-      ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5" fill="#fff" stroke="#1f5fd6" stroke-width="2.5"/><text x="${p[0].toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ax">${months[i].label}</text><text x="${p[0].toFixed(1)}" y="${(p[1] - 12).toFixed(1)}" text-anchor="middle" class="vl">${sums[i] ? fmt(sums[i], 0) : ''}</text>`).join('')}`;
+      ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5" fill="#fff" stroke="#1f5fd6" stroke-width="2.5"/><text x="${p[0].toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ax">${months[i].label}</text><text x="${p[0].toFixed(1)}" y="${(p[1] - 12).toFixed(1)}" text-anchor="middle" class="vl">${vals[i] !== null ? fmt(vals[i], 1) : ''}</text>`).join('')}`;
   }
 
   function render() {

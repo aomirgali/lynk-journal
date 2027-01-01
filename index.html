@@ -35,7 +35,7 @@
   td.l { white-space:normal; }
   /* Компьютер и планшет: таблица занимает ширину экрана, заголовки переносятся, шапка остаётся видимой при прокрутке */
   @media (min-width:641px) {
-    .scroll { overflow-x:visible; }
+    .scroll { overflow:visible; }
     table tr:first-child th { position:sticky; top:calc(var(--hdr, 64px) + var(--formH, 0px)); z-index:3; box-shadow:0 1px 0 var(--line); }
   }
   @media (min-width:641px) and (max-width:1100px) {
@@ -538,8 +538,8 @@
             <div id="dashRecent"></div>
           </div>
           <div class="card dash-chart">
-            <div class="dash-h"><h3>Расходы за 6 месяцев</h3></div>
-            <svg id="dashChart" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" aria-label="Расходы за 6 месяцев"></svg>
+            <div class="dash-h"><h3 id="dashChartTitle">Расход, тг/км за 6 месяцев</h3></div>
+            <svg id="dashChart" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" aria-label="Расход, тг/км за 6 месяцев"></svg>
           </div>
         </div>
       </section>
@@ -766,6 +766,6 @@
 <script src="js/sync.js?v=10"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=10"></script>
-<script src="js/app.js?v=54"></script>
+<script src="js/app.js?v=56"></script>
 </body>
 </html>
