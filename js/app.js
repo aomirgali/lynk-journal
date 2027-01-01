@@ -165,13 +165,54 @@
     return 'kpk-ok';
   }
 
+  // Поиск в журнале: дата с–по, месяц, место, марка топлива
+  function journalFilter() {
+    return {
+      from: $('fDateFrom').value,
+      to: $('fDateTo').value,
+      month: $('fMonth').value,
+      station: $('fStation').value.trim().toLowerCase(),
+      grade: $('fGrade').value
+    };
+  }
+  function matchJournal(e, f) {
+    const d = String(e.date || '').slice(0, 10);
+    if (f.from && d < f.from) return false;
+    if (f.to && d > f.to) return false;
+    if (f.month && d.slice(0, 7) !== f.month) return false;
+    if (f.station && !String(e.station || '').toLowerCase().includes(f.station)) return false;
+    if (f.grade && e.fuelGrade !== f.grade) return false;
+    return true;
+  }
+  ['fDateFrom', 'fDateTo', 'fMonth', 'fStation', 'fGrade'].forEach((id) => {
+    $(id).addEventListener('input', () => renderJournal());
+    $(id).addEventListener('change', () => renderJournal());
+  });
+  $('fReset').addEventListener('click', () => {
+    ['fDateFrom', 'fDateTo', 'fMonth', 'fStation', 'fGrade'].forEach((id) => { $(id).value = ''; });
+    renderJournal();
+  });
+
   function renderJournal() {
     const c = car();
     const empty = !c;
     $('noCar').classList.toggle('hidden', !empty);
     $('journalBody').classList.toggle('hidden', empty);
     if (empty) { $('eventsTable').innerHTML = ''; $('segmentsTable').innerHTML = ''; return; }
-    const list = C.sortEvents(c.events).slice().reverse();
+    const all = C.sortEvents(c.events).slice().reverse();
+    // Марки в списке — те, что есть в записях этой машины
+    const sel = $('fGrade');
+    const gradesNow = [...new Set(all.map((e) => e.fuelGrade).filter(Boolean))].sort();
+    if (sel && sel.dataset.list !== gradesNow.join('|')) {
+      const cur = sel.value;
+      sel.dataset.list = gradesNow.join('|');
+      sel.innerHTML = '<option value="">Все марки</option>' + gradesNow.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+      sel.value = gradesNow.includes(cur) ? cur : '';
+    }
+    const f = journalFilter();
+    const list = all.filter((e) => matchJournal(e, f));
+    const active = Object.values(f).some(Boolean);
+    $('fCount').textContent = active ? `Найдено: ${list.length} из ${all.length}` : '';
     $('eventsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th><th class="l grade">Марка бензина</th>
       <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Остаток топлива до, л</th>
