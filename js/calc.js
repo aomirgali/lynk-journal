@@ -111,8 +111,10 @@
 
       const leftFuelA = Math.min(cap, (i > 0 && a.fuelFull) ? prevFuelAfter : num(a.fuelLeftBefore));
       const leftElecA = (i > 0 && a.elecFull) ? prevElecAfter : num(a.elecLeftBefore);
-      const fuelExcess = Math.max(0, leftFuelA + st.fuelAdded - cap);   // объём выше бака
-      const fuelAfterA = Math.min(cap, leftFuelA + st.fuelAdded);
+      // Несколько заправок без учёта: сумма и литры реальны, бак тут не ограничивает
+      const capA = a.multiRefuel ? Infinity : cap;
+      const fuelExcess = Math.max(0, leftFuelA + st.fuelAdded - capA);   // объём выше бака
+      const fuelAfterA = Math.min(capA, leftFuelA + st.fuelAdded);
       const elecAfterA = leftElecA + st.elecAdded;
       prevFuelAfter = fuelAfterA;
       prevElecAfter = elecAfterA;

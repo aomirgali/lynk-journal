@@ -179,7 +179,7 @@
       list.map((e) => `<tr>
         <td class="l">${fmtDate(e.date)}</td>
         <td>${fmt(+e.odometer)}</td>
-        <td class="l">${esc(e.station)}</td>
+        <td class="l">${esc(e.station)}${e.multiRefuel ? ' <span class="pill">несколько заправок</span>' : ''}</td>
         <td class="l grade">${e.fuelGrade ? `<span class="gtag" style="${gradeStyle(e.fuelGrade)}">${esc(e.fuelGrade)}</span>` : '—'}</td>
         <td class="fuel">${e.fuelSum ? fmt(+e.fuelSum, 2) : '—'}</td>
         <td class="fuel">${e.fuelPrice ? fmt(+e.fuelPrice, 2) : '—'}</td>
@@ -499,6 +499,7 @@
     f.date.value = d.date || ymd(new Date());
     f.odometer.value = d.odometer ?? (last ? last.odometer : '');
     f.station.value = d.station || '';
+    f.multiRefuel.checked = !!d.multiRefuel;
     f.fuelSum.value = d.fuelSum ?? 0;
     f.fuelPrice.value = d.fuelPrice ?? c.settings.fuelPrice ?? '';
     $('gradeField').classList.toggle('hidden', !takesGrade(c.engine));
@@ -577,6 +578,7 @@
       fuelFull: pctFull('fuelUnit', f.fuelLeftBefore),
       elecFull: pctFull('elecUnit', f.elecLeftBefore),
       fuelGrade: takesGrade(c.engine) && f.fuelGrade.value ? f.fuelGrade.value : null,
+      multiRefuel: !!f.multiRefuel.checked,
     };
     const i = c.events.findIndex((x) => x.id === rec.id);
     if (i >= 0) c.events[i] = rec; else c.events.push(rec);
