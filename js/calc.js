@@ -74,28 +74,24 @@
     const hybrid = eng === 'hybrid';
     const list = sortEvents(events);
     const segments = [];
-    const fuelLots = [];   // [{ q: литры, p: цена за литр }]
-    const elecLots = [];   // [{ q: кВт·ч, p: цена за кВт·ч }]
-    const total = (lots) => lots.reduce((s, l) => s + l.q, 0);
-    const push = (lots, q, p) => { if (q > 1e-9) lots.push({ q, p }); };
-    const take = (lots, q, fallback) => {
-      let cost = 0;
-      let left = q;
-      while (left > 1e-9 && lots.length) {
-        const lot = lots[0];
-        const t = Math.min(lot.q, left);
-        cost += t * lot.p;
-        lot.q -= t;
-        left -= t;
-        if (lot.q <= 1e-9) lots.shift();
-      }
-      if (left > 1e-9) cost += left * fallback;
+    // Топливо в баке смешивается: расход идёт по средней цене запаса (не по отдельным партиям).
+    // Пул: q — литры (кВт·ч), c — общая стоимость запаса. Новая заправка пересчитывает среднюю цену.
+    const fuelPool = { q: 0, c: 0 };
+    const elecPool = { q: 0, c: 0 };
+    const push = (pool, q, p) => { if (q > 1e-9) { pool.q += q; pool.c += q * p; } };
+    const take = (pool, q, fallback) => {
+      const avg = pool.q > 1e-9 ? pool.c / pool.q : fallback;
+      const t = Math.min(pool.q, q);
+      const cost = t * avg + (q - t) * fallback;   // то, чего не хватило в запасе, — по цене фолбэка
+      pool.q -= t;
+      pool.c -= t * avg;
+      if (pool.q <= 1e-9) { pool.q = 0; pool.c = 0; }
       return cost;
     };
-    const sync = (lots, target, price) => {
-      const diff = target - total(lots);
-      if (diff > 1e-9) push(lots, diff, price);
-      else if (diff < -1e-9) take(lots, -diff, price);
+    const sync = (pool, target, price) => {
+      const diff = target - pool.q;
+      if (diff > 1e-9) push(pool, diff, price);
+      else if (diff < -1e-9) take(pool, -diff, price);
     };
 
     // Граница периода: заправка (если топливо используется) или зарядка (если используется электро)
@@ -109,7 +105,10 @@
       const elecPrice = num(a.elecPrice);
       const st = afterState(a);
 
-      const leftFuelA = Math.min(cap, (i > 0 && a.fuelFull) ? prevFuelAfter : num(a.fuelLeftBefore));
+      let leftFuelA = Math.min(cap, (i > 0 && a.fuelFull) ? prevFuelAfter : num(a.fuelLeftBefore));
+      // Остаток вводится по стрелке и приблизителен: если остаток + заправка не влезают в бак,
+      // остаток был меньше. Уменьшаем его до (бак − заправка). Для «нескольких заправок» не трогаем.
+      if (!a.multiRefuel && Number.isFinite(cap)) leftFuelA = Math.min(leftFuelA, Math.max(0, cap - st.fuelAdded));
       const leftElecA = (i > 0 && a.elecFull) ? prevElecAfter : num(a.elecLeftBefore);
       // Несколько заправок без учёта: сумма и литры реальны, бак тут не ограничивает
       const capA = a.multiRefuel ? Infinity : cap;
@@ -121,12 +120,12 @@
       const leftFuelB = Math.min(cap, b.fuelFull ? fuelAfterA : num(b.fuelLeftBefore));
       const leftElecB = b.elecFull ? elecAfterA : num(b.elecLeftBefore);
 
-      if (useF) sync(fuelLots, leftFuelA, fuelPrice);
-      if (useE) sync(elecLots, leftElecA, elecPrice);
-      if (useF) push(fuelLots, st.fuelAdded, fuelPrice);
+      if (useF) sync(fuelPool, leftFuelA, fuelPrice);
+      if (useE) sync(elecPool, leftElecA, elecPrice);
+      if (useF) push(fuelPool, st.fuelAdded, fuelPrice);
       // Остаток выше бака: лишний объём списываем из запаса без расхода и обрезаем до бака
-      if (useF && fuelExcess > 1e-9) take(fuelLots, fuelExcess, 0);
-      if (useE) push(elecLots, st.elecAdded, elecPrice);
+      if (useF && fuelExcess > 1e-9) take(fuelPool, fuelExcess, 0);
+      if (useE) push(elecPool, st.elecAdded, elecPrice);
 
       const km = num(b.odometer) - num(a.odometer);
       const fuelL = useF ? fuelAfterA - leftFuelB : 0;
@@ -135,12 +134,12 @@
       let fuelCost = 0;
       let elecCost = 0;
       if (useF) {
-        if (fuelL > 0) fuelCost = take(fuelLots, fuelL, fuelPrice);
-        else if (fuelL < 0) push(fuelLots, -fuelL, fuelPrice);   // остаток вырос без заправки: расхождение
+        if (fuelL > 0) fuelCost = take(fuelPool, fuelL, fuelPrice);
+        else if (fuelL < 0) push(fuelPool, -fuelL, fuelPrice);   // остаток вырос без заправки: расхождение
       }
       if (useE) {
-        if (elecKwh > 0) elecCost = take(elecLots, elecKwh, elecPrice);
-        else if (elecKwh < 0) push(elecLots, -elecKwh, 0);      // батарея заряжена двигателем: уже оплачено топливом
+        if (elecKwh > 0) elecCost = take(elecPool, elecKwh, elecPrice);
+        else if (elecKwh < 0) push(elecPool, -elecKwh, 0);      // батарея заряжена двигателем: уже оплачено топливом
       }
       const elecLiters = hybrid && fuelPrice > 0 ? elecCost / fuelPrice : 0;
 

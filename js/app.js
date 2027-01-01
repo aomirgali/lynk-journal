@@ -176,7 +176,7 @@
       <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th><th class="l grade">Марка бензина</th>
       <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Остаток топлива до, л</th>
       <th class="elec">Заряд, тг</th><th class="elec">Цена, тг/кВт·ч</th><th class="elec">Остаток заряда до, кВт·ч</th><th></th></tr>` +
-      list.map((e) => `<tr>
+      list.map((e) => `<tr data-key="${e.id}">
         <td class="l">${fmtDate(e.date)}</td>
         <td>${fmt(+e.odometer)}</td>
         <td class="l">${esc(e.station)}${e.multiRefuel ? ' <span class="pill">несколько заправок</span>' : ''}</td>
@@ -202,7 +202,7 @@
         const status = !p.valid
           ? `<span class="pill bad">${esc(p.problems.join(', '))}</span>`
           : (p.closed ? '<span class="pill">учтён</span>' : '<span class="pill">в пути</span>');
-        return `<tr class="${p.valid ? '' : 'bad'}">
+        return `<tr data-key="${esc(p.from)}" class="${p.valid ? '' : 'bad'}">
         <td class="l">${fmtDate(p.fromDate)} → ${p.closed ? fmtDate(p.toDate) : 'сейчас'}</td>
         <td class="l">${esc(p.station)}</td>
         <td>${fmt(p.fromOdo)} → ${fmt(p.toOdo)} <span class="muted">(${fmt(p.km)} км)</span></td>
@@ -226,7 +226,7 @@
     $('repairsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th class="l">Работа / запчасть</th><th>Стоимость, тг</th>
       <th>Пробег, км</th><th class="l">Примечание</th><th></th></tr>` +
-      list.map((r) => `<tr>
+      list.map((r) => `<tr data-key="${r.id}">
         <td class="l">${fmtDate(r.date)}</td>
         <td class="l">${esc(r.item)}</td>
         <td>${fmt(+r.cost)}</td>
@@ -1131,7 +1131,34 @@
       if (t) window.Cols.apply(t);
     });
     window.Cols.refresh();
+    applySelection();
   }
+
+  // ---------- Выделение строки в таблицах ----------
+  // Щелчок по строке выделяет её и оставляет выделение; щелчок по другой строке переносит его,
+  // щелчок по пустому месту снимает. Кнопки и поля внутри строки выделение не меняют.
+  const SEL_TABLES = ['eventsTable', 'segmentsTable', 'repairsTable', 'totalsTable', 'carsTable'];
+  let selection = null;   // { table: id таблицы, key: ключ строки или null }
+  function applySelection() {
+    document.querySelectorAll('tr.row-sel').forEach((r) => r.classList.remove('row-sel'));
+    if (!selection || !selection.key) return;
+    const t = document.getElementById(selection.table);
+    const tr = t && t.querySelector(`tr[data-key="${CSS.escape(selection.key)}"]`);
+    if (tr) tr.classList.add('row-sel'); else selection = null;
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button, a, input, select, textarea, label, form')) return;
+    const tr = e.target.closest('tr');
+    const table = tr && tr.closest('table');
+    if (table && SEL_TABLES.includes(table.id) && tr.querySelector('td')) {
+      selection = { table: table.id, key: tr.dataset.key || null };
+      applySelection();
+      tr.classList.add('row-sel');
+    } else {
+      selection = null;
+      applySelection();
+    }
+  });
 
   // ---------- Марки бензина ----------
   const DEFAULT_GRADES = ['АИ-92', 'АИ-95', 'АИ-98', 'АИ-100'];
