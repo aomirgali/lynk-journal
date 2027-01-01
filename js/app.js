@@ -644,7 +644,15 @@
     $('eventForm').classList.add('hidden');
     save('Запись удалена');
   });
-  $('btnNewEvent').addEventListener('click', () => openEventForm(null));
+  $('btnNewEvent').addEventListener('click', () => {
+    openEventForm(null);
+    // Прокручиваем к открывшейся форме, с учётом закреплённой шапки
+    const f = $('eventForm');
+    if (!f || f.classList.contains('hidden') || f.offsetParent === null) return;
+    const hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0;
+    const top = f.getBoundingClientRect().top + window.scrollY - hdr - 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  });
 
   // Закреплённая форма: высота шапки для отступа сверху; класс на body — чтобы таблица не пряталась под панелью
   function setHeaderVar() {
