@@ -185,14 +185,15 @@
     return true;
   }
   ['fDateFrom', 'fDateTo', 'fMonth', 'fStation', 'fGrade'].forEach((id) => {
-    $(id).addEventListener('input', () => renderJournal());
-    $(id).addEventListener('change', () => renderJournal());
+    $(id).addEventListener('input', () => render());
+    $(id).addEventListener('change', () => render());
   });
   $('fReset').addEventListener('click', () => {
     ['fDateFrom', 'fDateTo', 'fMonth', 'fStation', 'fGrade'].forEach((id) => { $(id).value = ''; });
-    renderJournal();
+    render();
   });
 
+  let lastPeriods = [];   // периоды последнего отрисованного журнала: для связанных строк
   function renderJournal() {
     const c = car();
     const empty = !c;
@@ -233,12 +234,13 @@
     stationListFor('');
 
     const periods = C.computePeriods(c.events, c.engine, c.tankVolume, c.batteryKwh).slice().reverse();
+    lastPeriods = periods;
     const avgByMonth = monthlyAvgTenge(periods);
     $('segmentsTable').innerHTML = `<tr>
       <th class="l">Период (заправка/зарядка → следующая)</th><th class="l">Место</th><th>Пробег, км (от → до)</th>
       <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд, л (эквив.)</th>
       <th class="fuel">Расход, л/100 км</th><th class="hyb">Топливо, л/100 км</th><th class="elec">Заряд, кВт·ч/100 км</th>
-      <th>Расход, тг/км</th><th class="l">Статус</th></tr>` +
+      <th>Расход, тг/км</th><th class="l">Статус</th><th></th></tr>` +
       periods.map((p) => {
         const status = !p.valid
           ? `<span class="pill bad">${esc(p.problems.join(', '))}</span>`
@@ -254,7 +256,7 @@
         <td class="hyb">${fmt(p.fuelPer100, 2)}</td>
         <td class="elec">${fmt(p.kwhPer100, 2)}</td>
         <td class="${tengeClass(p, avgByMonth)}">${fmt(p.tengePerKm, 2)}</td>
-        <td class="l">${status}</td></tr>`;
+        <td class="l">${status}</td><td class="act"><button class="btn small ghost" data-edit="${p.from}">Изм. начала</button></td></tr>`;
       }).join('');
   }
 
@@ -841,7 +843,7 @@
     const t = e.target.closest('button');
     if (!t) return;
     const c = car();
-    if (t.dataset.edit && c) openEventForm(c.events.find((x) => x.id === t.dataset.edit));
+    if (t.dataset.edit && c) editEventFromAnyTab(t.dataset.edit);
     else if (t.dataset.del && c) {
       if (confirm('Удалить запись?')) { c.events = c.events.filter((x) => x.id !== t.dataset.del); save('Запись удалена'); }
     } else if (t.dataset.redit && c) openRepairForm(c.repairs.find((x) => x.id === t.dataset.redit));
@@ -1203,14 +1205,75 @@
   let selection = null;   // { table: id таблицы, key: ключ строки или null }
   function applySelection() {
     document.querySelectorAll('tr.row-sel').forEach((r) => r.classList.remove('row-sel'));
+    document.querySelectorAll('tr.linked').forEach((r) => r.remove());
     if (!selection || !selection.key) return;
     const t = document.getElementById(selection.table);
     const tr = t && t.querySelector(`tr[data-key="${CSS.escape(selection.key)}"]`);
-    if (tr) tr.classList.add('row-sel'); else selection = null;
+    if (tr) { tr.classList.add('row-sel'); syncLinkedRows(tr); } else selection = null;
+  }
+
+  // Связанные строки: под выбранной записью — её отрезок; над выбранным отрезком — его исходная запись
+  const linkItem = (k, v) => `<span><b>${k}</b> ${v}</span>`;
+  function periodDetail(p) {
+    const status = p.valid ? '' : `<span class="pill bad">${esc(p.problems.join(', '))}</span>`;
+    return `<div class="linked-grid">` +
+      linkItem('Отрезок', `${fmtDate(p.fromDate)} → ${p.closed ? fmtDate(p.toDate) : 'сейчас'}`) +
+      linkItem('Пробег', `${fmt(p.fromOdo)} → ${fmt(p.toOdo)} (${fmt(p.km)} км)`) +
+      linkItem('Топливо', `${fmt(p.fuelL, 2)} л`) +
+      linkItem('Заряд', `${fmt(p.elecKwh, 2)} кВт·ч`) +
+      linkItem('Л/100 км', fmt(p.litersPer100, 2)) +
+      linkItem('кВт·ч/100 км', fmt(p.kwhPer100, 2)) +
+      linkItem('тг/км', fmt(p.tengePerKm, 2)) + status + `</div>`;
+  }
+  function eventDetail(e) {
+    return `<div class="linked-grid">` +
+      linkItem('Дата', fmtDate(e.date)) +
+      linkItem('Пробег', `${fmt(+e.odometer)} км`) +
+      linkItem('Место', esc(e.station) || '—') +
+      linkItem('Марка', esc(e.fuelGrade) || '—') +
+      linkItem('Топливо', e.fuelSum ? `${fmt(+e.fuelSum, 2)} тг` : '—') +
+      linkItem('Цена', e.fuelPrice ? `${fmt(+e.fuelPrice, 2)} тг/л` : '—') +
+      linkItem('Остаток топлива до', `${fmt(+e.fuelLeftBefore, 3)} л`) +
+      linkItem('Заряд', e.elecSum ? `${fmt(+e.elecSum, 2)} тг` : '—') +
+      linkItem('Цена заряда', e.elecPrice ? `${fmt(+e.elecPrice, 2)} тг/кВт·ч` : '—') +
+      linkItem('Остаток заряда до', `${fmt(+e.elecLeftBefore, 3)} кВт·ч`) +
+      (e.multiRefuel ? ' <span class="pill">несколько заправок</span>' : '') + `</div>`;
+  }
+  function syncLinkedRows(tr) {
+    const c = car();
+    if (!c) return;
+    const span = tr.children.length;
+    if (selection.table === 'eventsTable') {
+      const p = lastPeriods.find((x) => x.from === selection.key);
+      if (p) tr.insertAdjacentHTML('afterend', `<tr class="linked"><td colspan="${span}">${periodDetail(p)}</td></tr>`);
+    } else if (selection.table === 'segmentsTable') {
+      const e = c.events.find((x) => x.id === selection.key);
+      if (e) tr.insertAdjacentHTML('beforebegin', `<tr class="linked"><td colspan="${span}">${eventDetail(e)}</td></tr>`);
+    }
+  }
+  // Прокрутка к форме записи с учётом закреплённой шапки
+  function scrollToEventForm() {
+    const f = $('eventForm');
+    if (!f || f.classList.contains('hidden') || f.offsetParent === null) return;
+    const hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0;
+    const top = f.getBoundingClientRect().top + window.scrollY - hdr - 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+  // «Изм.» из отрезков: форма записи находится в подвкладке «Заправки и зарядки», переключаем на неё
+  function editEventFromAnyTab(id) {
+    const c = car();
+    const ev = c && c.events.find((x) => x.id === id);
+    if (!ev) return;
+    const segs = $('subSegments');
+    const fromSegs = segs && !segs.classList.contains('hidden');
+    if (fromSegs) { const b = document.querySelector('.subtabs [data-sub="subEvents"]'); if (b) b.click(); }
+    openEventForm(ev);
+    if (fromSegs) scrollToEventForm();
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('button, a, input, select, textarea, label, form')) return;
     const tr = e.target.closest('tr');
+    if (tr && tr.classList.contains('linked')) return;   // связанные строки не сбрасывают выделение
     const table = tr && tr.closest('table');
     if (table && SEL_TABLES.includes(table.id) && tr.querySelector('td')) {
       selection = { table: table.id, key: tr.dataset.key || null };
