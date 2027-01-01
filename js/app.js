@@ -187,7 +187,7 @@
         <td class="elec">${e.elecSum ? fmt(+e.elecSum, 2) : '—'}</td>
         <td class="elec">${e.elecPrice ? fmt(+e.elecPrice, 2) : '—'}</td>
         <td class="elec">${fmt(+e.elecLeftBefore, 3)}</td>
-        <td><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
+        <td class="act"><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
             <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
     stationListFor('');
 
@@ -232,7 +232,7 @@
         <td>${fmt(+r.cost)}</td>
         <td>${r.odometer ? fmt(+r.odometer) : '—'}</td>
         <td class="l">${esc(r.note)}</td>
-        <td><button class="btn small ghost" data-redit="${r.id}">Изм.</button>
+        <td class="act"><button class="btn small ghost" data-redit="${r.id}">Изм.</button>
             <button class="btn small danger" data-rdel="${r.id}">×</button></td></tr>`).join('') +
       `<tr><th class="l">Итого</th><th></th><th>${fmt(total)}</th><th></th><th></th><th></th></tr>`;
   }
