@@ -122,6 +122,7 @@
     ? '—' : n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtDate = (iso) => iso ? iso.split('-').reverse().join('.') : '—';
+  const fmtDateShort = (iso) => iso ? iso.split('-').reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join('.') : '—';
   const uid = (p) => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ymd = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const carName = (c) => [c.make, c.model, c.year].filter(Boolean).join(' ');
@@ -237,7 +238,7 @@
     lastPeriods = periods;
     const avgByMonth = monthlyAvgTenge(periods);
     $('segmentsTable').innerHTML = `<tr>
-      <th class="l">Период (заправка/зарядка → следующая)</th><th class="l">Место</th><th>Пробег, км (от → до)</th>
+      <th class="l per">Период (заправка/зарядка → следующая)</th><th class="l">Место</th><th class="odo">Пробег, км (от → до)</th>
       <th class="fuel">Топливо, л</th><th class="elec">Заряд, кВт·ч</th><th class="hyb">Заряд, л (эквив.)</th>
       <th class="fuel">Расход, л/100 км</th><th class="hyb">Топливо, л/100 км</th><th class="elec">Заряд, кВт·ч/100 км</th>
       <th>Расход, тг/км</th><th class="l">Статус</th><th></th></tr>` +
@@ -246,9 +247,9 @@
           ? `<span class="pill bad">${esc(p.problems.join(', '))}</span>`
           : (p.closed ? '<span class="pill">учтён</span>' : '<span class="pill">в пути</span>');
         return `<tr data-key="${esc(p.from)}" class="${p.valid ? '' : 'bad'}">
-        <td class="l">${fmtDate(p.fromDate)} → ${p.closed ? fmtDate(p.toDate) : 'сейчас'}</td>
+        <td class="l per">${fmtDateShort(p.fromDate)} → ${p.closed ? fmtDateShort(p.toDate) : 'сейчас'}</td>
         <td class="l">${esc(p.station)}</td>
-        <td>${fmt(p.fromOdo)} → ${fmt(p.toOdo)} <span class="muted">(${fmt(p.km)} км)</span></td>
+        <td class="odo">${fmt(p.fromOdo)} → ${fmt(p.toOdo)} <span class="muted">(${fmt(p.km)} км)</span></td>
         <td class="fuel">${fmt(p.fuelL, 2)}</td>
         <td class="elec">${fmt(p.elecKwh, 2)}</td>
         <td class="hyb">${fmt(p.elecLiters, 2)}</td>
