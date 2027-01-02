@@ -20,7 +20,7 @@
   // ---------- Модель и миграция ----------
   function emptyState() {
     // Пустое состояние имеет самую раннюю дату: облачная версия всегда важнее пустой локальной.
-    return { version: 2, updatedAt: EPOCH, activeCarId: null, cars: [], stations: [] };
+    return { version: 2, updatedAt: EPOCH, activeCarId: null, cars: [], stations: [], userName: '' };
   }
 
   /** Приводит данные к версии 2. Версия 1 — одна машина (LynkCo 08, гибрид). */
@@ -35,6 +35,7 @@
     if (!data || typeof data !== 'object') return null;
     if (data.version === 2 && Array.isArray(data.cars)) {
       data.stations = collectStations(data.cars, data.stations);
+      data.cars.forEach((c) => { c.generation = Brands.generationOf(c.make, c.model, c.year) || c.generation || ''; });
       return data;
     }
     if (Array.isArray(data.events)) {
@@ -468,6 +469,12 @@
     $('modelList').innerHTML = (window.Brands ? Brands.modelsOf(make) : []).map((n) => `<option value="${esc(n)}"></option>`).join('');
   }
 
+  function updateCarGeneration() {
+    const f = $('carForm');
+    if (!f || !window.Brands) return;
+    f.generation.value = Brands.generationOf(f.make.value, f.model.value, f.year.value) || '';
+  }
+
   function updateBrandPreview() {
     const f = $('carForm');
     const holder = document.createElement('span');
@@ -480,7 +487,7 @@
   function renderCars() {
     $('carsTable').innerHTML = `<tr><th class="l">Машина</th><th class="l">Двигатель</th><th>Год</th><th>Стартовый пробег, км</th><th>Записей</th><th></th></tr>` +
       state.cars.map((c) => `<tr>
-        <td class="l"><span class="carCell">${logoHtml(c.make, c.logo)}<span>${esc(carName(c))}${c.id === state.activeCarId ? ' <span class="pill">активна</span>' : ''}</span></span></td>
+        <td class="l"><span class="carCell">${logoHtml(c.make, c.logo)}<span>${esc(carName(c))}${c.generation ? ' · ' + esc(c.generation) : ''}${c.id === state.activeCarId ? ' <span class="pill">активна</span>' : ''}</span></span></td>
         <td class="l">${ENGINES[c.engine] || c.engine}</td>
         <td>${c.year || '—'}</td>
         <td>${fmt(+c.startOdometer)}</td>
@@ -511,6 +518,7 @@
     f.make.value = d.make || '';
     f.model.value = d.model || '';
     f.year.value = d.year || '';
+    f.generation.value = Brands.generationOf(d.make, d.model, d.year) || d.generation || '';
     f.engine.value = d.engine || 'hybrid';
     f.logoUrl.value = (c && c.logo) || '';
     f.dataset.autoLogo = '';
@@ -786,23 +794,30 @@
     const b = window.Brands && Brands.findBrand(e.target.value);
     if (b) e.target.value = b.name;
     fillModelList(e.target.value);
+    updateCarGeneration();
     updateBrandPreview();
     scheduleLogoLookup(true);
   });
   $('carForm').make.addEventListener('input', () => {
     fillModelList($('carForm').make.value);
+    updateCarGeneration();
     updateBrandPreview();
     scheduleLogoLookup(false);
   });
   $('carForm').logoUrl.addEventListener('input', updateBrandPreview);
+  $('carForm').model.addEventListener('input', updateCarGeneration);
+  $('carForm').year.addEventListener('input', updateCarGeneration);
+  $('carForm').year.addEventListener('change', updateCarGeneration);
   $('carForm').model.addEventListener('change', (e) => {
     const m = window.Brands && Brands.findModel($('carForm').make.value, e.target.value);
-    if (!m) return;
-    e.target.value = m.name;
-    if (m.engine) {
-      $('carForm').engine.value = m.engine;
-      engineFieldsVisibility(m.engine, $('carForm'));
+    if (m) {
+      e.target.value = m.name;
+      if (m.engine) {
+        $('carForm').engine.value = m.engine;
+        engineFieldsVisibility(m.engine, $('carForm'));
+      }
     }
+    updateCarGeneration();
   });
   $('carForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -814,6 +829,7 @@
       make: f.make.value.trim(),
       model: f.model.value.trim(),
       year: f.year.value ? Number(f.year.value) : null,
+      generation: Brands.generationOf(f.make.value, f.model.value, f.year.value) || f.generation.value.trim(),
       engineVolume: Number(f.engineVolume.value) || null,
       logo: f.logoUrl.value.trim() || null,
       engine,
@@ -988,7 +1004,7 @@
   // Марка и модель — обязательны. Год и объём двигателя поднимают подходящие фото выше.
   function photoQuery(c) {
     const base = [c.make, c.model].filter(Boolean).join(' ').trim();
-    return { base, year: c.year ? String(c.year) : '', vol: c.engineVolume ? String(c.engineVolume) : '' };
+    return { base, year: c.year ? String(c.year) : '', generation: String(Brands.generationOf(c.make, c.model, c.year) || c.generation || '').trim(), vol: c.engineVolume ? String(c.engineVolume) : '' };
   }
   function findPhotos(q) {
     const words = q.base.toLowerCase().split(/\s+/).filter((w) => w.length > 1 && w !== '&');
@@ -997,7 +1013,8 @@
     const search = (term) => 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search'
       + '&gsrnamespace=6&gsrlimit=30&gsrsearch=' + encodeURIComponent(term)
       + '&prop=imageinfo&iiprop=url|size&iiurlwidth=1200';
-    const score = (t) => (q.year && t.includes(q.year) ? 2 : 0) + (volAlt.some((v) => t.includes(v)) ? 1 : 0);
+    const generationTerms = q.generation.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((v) => v.length > 1);
+    const score = (t) => (generationTerms.some((v) => t.includes(v)) ? 12 : 0) + (q.year && t.includes(q.year) ? 4 : 0) + (volAlt.some((v) => t.includes(v)) ? 1 : 0);
     const pickAll = (d, landscape) => {
       const pages = Object.values((d.query && d.query.pages) || {})
         .filter((p) => p.imageinfo && p.imageinfo[0] && /\.(jpe?g|png|webp)$/i.test(p.title));
@@ -1011,8 +1028,9 @@
       return ok.map((p) => p.imageinfo[0].thumburl);
     };
     const tries = [
-      [q.base, q.year, q.vol, 'car side view nature landscape'].filter(Boolean).join(' '),
-      [q.base, q.year, 'car'].filter(Boolean).join(' '),
+      [q.base, q.generation, q.year, 'car road nature landscape'].filter(Boolean).join(' '),
+      [q.base, q.generation, q.year, 'car'].filter(Boolean).join(' '),
+      [q.base, q.generation, 'car'].filter(Boolean).join(' '),
       q.base + ' car',
     ];
     const uniq = (arr) => arr.filter((u, i) => arr.indexOf(u) === i);
@@ -1025,7 +1043,7 @@
     };
     return run(0, []);
   }
-  function poolKey(q) { return [q.base, q.year, q.vol].join('|').toLowerCase(); }
+  function poolKey(q) { return [q.base, q.generation, q.year, q.vol].join('|').toLowerCase(); }
   function getPool(q) {
     const key = poolKey(q);
     const cache = poolCache();
@@ -1045,6 +1063,7 @@
       c.photoIdx = ((c.photoIdx || 0) + 1) % list.length;
       c.photo = list[c.photoIdx];
       c.photoKey = poolKey(q);
+      c.photoSource = 'manual';
       save('Фото машины изменено');
       render();
     });
@@ -1057,6 +1076,8 @@
     const setPhoto = (url) => {
       if (url) { img.src = url; box.classList.remove('empty'); }
       else { img.removeAttribute('src'); box.classList.add('empty'); }
+      const credit = $('dashPhotoCredit');
+      if (credit) credit.textContent = c.photoSource === 'upload' ? 'Ваше изображение' : 'Фото: Wikimedia Commons';
     };
     // Выбранное фото не меняется само; меняется только если изменили марку, модель, год или объём
     if (c.photo) {
@@ -1072,10 +1093,27 @@
       c.photoIdx = 0;
       c.photo = list[0];
       c.photoKey = key;
+      c.photoSource = 'auto';
       save('Фото машины подобрано');
       render();
     }).catch(() => { /* нет сети: остаётся логотип */ });
   }
+  $('dashPhotoUpload') && ($('dashPhotoUpload').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0], c = car();
+    if (!file || !c) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close && bitmap.close();
+      c.photo = canvas.toDataURL('image/webp', 0.84);
+      c.photoKey = poolKey(photoQuery(c)); c.photoSource = 'upload'; c.photoIdx = 0;
+      save('Фото машины сохранено');
+    } catch (err) { alert('Не удалось загрузить это изображение. Попробуйте другой файл.'); }
+    e.target.value = '';
+  }));
   $('gearBtn') && ($('gearBtn').onclick = () => { const b = document.querySelector('nav button[data-tab=settings]'); if (b) b.click(); });
   $('dashGenPhoto') && ($('dashGenPhoto').onclick = () => { const c = car(); if (c) nextCarPhoto(c); });
 
@@ -1085,7 +1123,8 @@
     if (!c || !$('dash')) return;
     const now = new Date();
     const h = now.getHours();
-    $('dashHi').textContent = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+    const greeting = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+    $('dashHi').textContent = state.userName ? `${greeting}, ${state.userName}` : greeting;
     $('dashDate').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('dashNew').onclick = () => $('btnNewEvent').click();
     $('dashLogo').innerHTML = logoHtml(c.make, c.logo);
@@ -1189,6 +1228,8 @@
     renderTotals();
     renderChart();
     renderStations();
+    const userNameInput = $('userName');
+    if (userNameInput && document.activeElement !== userNameInput) userNameInput.value = state.userName || '';
     renderStorage();
     fillBrandList();
     ['eventsTable', 'segmentsTable', 'repairsTable', 'totalsTable', 'carsTable'].forEach((id) => {
@@ -1414,6 +1455,12 @@
       <button class="btn small ghost" data-sedit="${i}">Изменить</button>
       <button class="btn small danger" data-sdel="${i}">×</button></div>`).join('');
   }
+
+  $('profileForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.userName = $('userName').value.trim().slice(0, 60);
+    save('Имя сохранено');
+  });
 
   $('stationForm').addEventListener('submit', (e) => {
     e.preventDefault();

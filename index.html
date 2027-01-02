@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Журнал авто">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="assets/app-icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Журнал авто</title>
 <style>
   :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7785; --accent:#1f6fb4; --ok:#1d8a4e; --bad:#c0392b; --line:#e2e7ee; }
@@ -17,6 +18,7 @@
   header { background:#1f3b57; color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; z-index:5; }
   header h1 { font-size:18px; margin:0; }
   .head-left { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .brand-mark { width:38px; height:38px; flex:0 0 38px; object-fit:cover; border-radius:11px; box-shadow:0 2px 8px rgba(2,13,43,.18); }
   #carSelect { width:auto; min-width:200px; background:#fff; color:var(--ink); }
   nav { display:flex; gap:6px; flex-wrap:wrap; }
   nav button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-size:14px; }
@@ -488,6 +490,10 @@
   .version-switch:hover { color:#cdeeff; border-color:rgba(62,242,255,.3); background:rgba(62,242,255,.06); transform:none; filter:none; }
   .version-switch-v1::before { content:"⇄"; margin-right:10px; color:#6c9ba9; font-size:16px; }
   @media (max-width:760px) { .version-switch { position:fixed; left:10px; bottom:calc(70px + env(safe-area-inset-bottom)); width:auto; align-self:auto; min-height:38px; padding:8px 11px; color:#b8d9ff; border-color:rgba(120,170,255,.18); background:rgba(7,11,20,.88); box-shadow:0 3px 10px rgba(0,0,0,.24); font-size:12px; } }
+
+  .photo-actions { position:absolute; top:10px; right:10px; z-index:3; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:calc(100% - 20px); }
+  .photo-actions .photo-gen { position:static; top:auto; right:auto; }
+  @media (max-width:760px) { .photo-actions { top:6px; right:6px; gap:5px; } .photo-actions .photo-gen { padding:5px 8px; font-size:11px; } }
 </style>
 </head>
 <body data-engine="hybrid">
@@ -503,6 +509,7 @@
 <header>
   <div class="head-left">
     <span id="headLogo" class="logo nologo hidden" data-l="?"></span>
+    <img class="brand-mark" src="assets/brand-mark.png" alt="" width="38" height="38">
     <h1>Журнал авто</h1>
     <select id="carSelect" class="hidden" aria-label="Машина"></select>
   </div>
@@ -547,7 +554,7 @@
             <div class="meter" id="dashElecBox"><span>Батарея</span><b id="dashElec">—</b><i><em id="dashElecBar"></em></i></div>
           </div>
           </div>
-          <div class="dash-photo empty" id="dashPhotoBox"><img id="dashPhoto" alt=""><span class="credit">Фото: Wikimedia Commons</span><button class="btn ghost photo-gen" id="dashGenPhoto" type="button">🔄 Другое фото</button></div>
+          <div class="dash-photo empty" id="dashPhotoBox"><img id="dashPhoto" alt=""><span class="credit" id="dashPhotoCredit">Фото: Wikimedia Commons</span><div class="photo-actions"><button class="btn ghost photo-gen" id="dashGenPhoto" type="button">🔄 Подобрать другое фото</button><label class="btn ghost photo-gen" for="dashPhotoUpload">＋ Загрузить своё / созданное фото</label><input class="hidden" id="dashPhotoUpload" type="file" accept="image/*"></div></div>
         </div>
         <div class="dash-kpis">
           <div class="card kpi"><span class="kpi-ico k1" aria-hidden="true"></span><div class="kpi-k">Расходы с начала месяца</div><div class="kpi-v" id="kpiMonth">—</div></div>
@@ -704,6 +711,7 @@
       <datalist id="brandList"></datalist>
       <datalist id="modelList"></datalist>
       <label>Год выпуска<input type="number" name="year" min="1950" max="2100" step="1"></label>
+      <label>Поколение / кузов (авто)<input type="text" name="generation" placeholder="Определится по марке, модели и году"></label>
       <label>Объём двигателя, л<input type="number" name="engineVolume" min="0" max="12" step="0.1" placeholder="2.0"></label>
       <label>Тип двигателя
         <select name="engine">
@@ -743,6 +751,14 @@
 
   <!-- НАСТРОЙКИ -->
   <section id="tab-settings" class="hidden">
+    <h2>Профиль</h2>
+    <div class="card-box">
+      <form id="profileForm" class="toolbar">
+        <label>Имя пользователя<input type="text" id="userName" name="userName" maxlength="60" autocomplete="name" placeholder="Как к вам обращаться"></label>
+        <button class="btn" type="submit">Сохранить имя</button>
+      </form>
+      <p class="hint">Имя появится в приветствии на главной странице обеих версий сайта.</p>
+    </div>
     <h2>Места заправки и зарядки</h2>
     <form id="stationForm" class="grid">
       <label>Новое место<input type="text" name="name" required placeholder="например, Helios"></label>
@@ -793,7 +809,7 @@
 
 <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
 <script src="js/calc.js?v=19"></script>
-<script src="js/brands.js?v=9"></script>
+<script src="js/brands.js?v=10"></script>
 <script src="js/config.js?v=9"></script>
 <script src="js/sync.js?v=10"></script>
 <script src="js/vault.js?v=9"></script>
