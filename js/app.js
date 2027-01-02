@@ -414,10 +414,8 @@
   // Логотип активной машины в шапке (видно на всех вкладках)
   function renderHeaderLogo() {
     const old = $('headLogo');
-    const fallback = $('siteBrandMark');
     const c = state.cars.find((x) => x.id === state.activeCarId);
-    if (!c) { old.classList.add('hidden'); if (fallback) fallback.classList.remove('hidden'); return; }
-    if (fallback) fallback.classList.add('hidden');
+    if (!c) { old.classList.add('hidden'); return; }
     const holder = document.createElement('span');
     holder.innerHTML = logoHtml(c.make, c.logo);
     const el = holder.firstChild;
