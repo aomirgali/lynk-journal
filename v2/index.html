@@ -513,8 +513,7 @@
   }
   .head-left { width:100%; }
   .app-brand { display:flex; align-items:center; gap:10px; }
-  .app-brand-mark { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; }
-  .app-brand-mark img { display:block; width:38px; height:38px; object-fit:cover; border-radius:11px; box-shadow:0 2px 8px rgba(2,13,43,.16); }
+  .app-brand-mark { display:block; width:154px; height:auto; object-fit:contain; }
   header h1 { color:var(--ink); font-size:18px; font-weight:750; letter-spacing:-.35px; }
   #headLogo { display:none !important; }
   #carSelect { color:var(--ink); background:#f7f9fd; border:1px solid var(--line); border-radius:10px; }
@@ -693,8 +692,7 @@
     }
     .head-left { display:flex; flex-direction:column; align-items:stretch; gap:17px; }
     .app-brand { flex-direction:column; justify-content:center; gap:7px; padding:2px 0 3px; color:#fff; }
-    .app-brand-mark { width:50px; height:50px; flex-basis:50px; }
-    .app-brand-mark img { width:50px; height:50px; border-radius:14px; }
+    .app-brand-mark { width:154px; height:auto; }
     header h1 { color:#fff; font-family:Georgia,"Times New Roman",serif; font-size:22px; font-weight:700; letter-spacing:-.45px; }
     #carSelect { width:100%; min-width:0; color:#f4f7fc; background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.15); }
     #carSelect option { color:#14294b; background:#fff; }
@@ -993,7 +991,7 @@
 <header>
   <div class="head-left">
     <div class="app-brand">
-      <span class="app-brand-mark"><img src="assets/brand-mark.png" alt="Логотип Журнал авто" width="38" height="38"></span>
+      <img class="app-brand-mark" src="assets/site-emblem.svg" alt="" width="154" height="78">
       <h1>Журнал авто</h1>
     </div>
     <span id="headLogo" class="logo nologo hidden" data-l="?"></span>
@@ -1303,6 +1301,6 @@
 <script src="js/sync.js?v=10"></script>
 <script src="js/vault.js?v=9"></script>
 <script src="js/cols.js?v=10"></script>
-<script src="js/app.js?v=61"></script>
+<script src="js/app.js?v=62"></script>
 </body>
 </html>
