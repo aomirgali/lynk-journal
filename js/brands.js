@@ -98,7 +98,9 @@
     const y = Number(year);
     if (!Number.isFinite(y) || y < 1900) return '';
     const key = norm(make) + '|' + norm(model);
-    const entry = (GENERATIONS[key] || []).find(([from, to]) => y >= from && y <= to);
+    // Если интервалы пересекаются (граничный год), берём поколение, которое началось позже
+    const matches = (GENERATIONS[key] || []).filter(([from, to]) => y >= from && y <= to);
+    const entry = matches.sort((a, b) => b[0] - a[0])[0];
     return entry ? entry[2] + ` (${entry[0]}–${entry[1] === 9999 ? 'н.в.' : entry[1]})` : '';
   }
 

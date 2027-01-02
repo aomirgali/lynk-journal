@@ -64,26 +64,55 @@
   }
 
   const url = () => GRAPH + encodeURIComponent(cfg().fileName) + ':/content';
+  const metaUrl = () => GRAPH + encodeURIComponent(cfg().fileName) + ':?select=eTag';
 
-  /** Читает журнал из OneDrive. Возвращает null, если файла ещё нет. */
-  async function download() {
-    const t = await token();
-    const res = await fetch(url(), { headers: { Authorization: 'Bearer ' + t } });
+  /** Версия файла в OneDrive (eTag). null — файла ещё нет. */
+  async function remoteEtag(t) {
+    const res = await fetch(metaUrl(), { headers: { Authorization: 'Bearer ' + t } });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error('OneDrive: ошибка чтения ' + res.status);
-    return res.json();
+    const j = await res.json();
+    return j.eTag || null;
   }
 
-  /** Записывает журнал в OneDrive (перезаписывает файл целиком). */
-  async function upload(data) {
+  /**
+   * Читает журнал и его версию. Версия берётся до и после чтения:
+   * если файл менялся посередине, чтение повторяется.
+   * Возвращает { data, etag }; data = null, если файла ещё нет.
+   */
+  async function download() {
     const t = await token();
-    const res = await fetch(url(), {
-      method: 'PUT',
-      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const before = await remoteEtag(t);
+      if (before === null) return { data: null, etag: null };
+      const res = await fetch(url(), { headers: { Authorization: 'Bearer ' + t } });
+      if (res.status === 404) return { data: null, etag: null };
+      if (!res.ok) throw new Error('OneDrive: ошибка чтения ' + res.status);
+      const data = await res.json();
+      const after = await remoteEtag(t);
+      if (after === before) return { data, etag: before };
+    }
+    throw new Error('Файл в OneDrive часто меняется, повторите синхронизацию');
+  }
+
+  /**
+   * Записывает журнал. ifMatch — версия, на которую опирается запись:
+   * если в облаке уже другая версия, OneDrive отвечает 412 и ничего не перезаписывается.
+   * Возвращает новую версию файла.
+   */
+  async function upload(data, ifMatch) {
+    const t = await token();
+    const headers = { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
+    if (ifMatch) headers['If-Match'] = ifMatch;
+    const res = await fetch(url(), { method: 'PUT', headers, body: JSON.stringify(data) });
+    if (res.status === 412) {
+      const e = new Error('Файл в OneDrive изменён другим устройством');
+      e.code = 'conflict';
+      throw e;
+    }
     if (!res.ok) throw new Error('OneDrive: ошибка записи ' + res.status);
-    return res.json();
+    const j = await res.json();
+    return j.eTag || null;
   }
 
   root.JournalSync = {

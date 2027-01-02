@@ -95,25 +95,62 @@
     return syncChain;
   }
 
+  // Последняя синхронизация: версия файла в OneDrive и время изменения журнала, которое в облаке
+  const SYNC_META_KEY = 'lynk-journal-sync-meta';
+  const CLOUD_BACKUP_KEY = 'lynk-journal-cloud-backup';
+  const CONFLICT_TEXT = 'Конфликт: журнал менялся и на этом устройстве, и в OneDrive. Ничего не перезаписано. Облачная копия сохранена в браузере (резерв).';
+  function readSyncMeta() { try { return JSON.parse(localStorage.getItem(SYNC_META_KEY)) || {}; } catch (e) { return {}; } }
+  function writeSyncMeta(m) { localStorage.setItem(SYNC_META_KEY, JSON.stringify(m)); }
+
   async function doSync() {
     if (!S.connected) { setStatus('OneDrive не подключён'); return false; }
     try {
       setStatus('Синхронизация…');
-      const raw = await S.download();
+      const meta = readSyncMeta();
+      const got = await S.download();                  // { data, etag }
+      const raw = got.data;
       // Облачный файл зашифрован: открываем паролем (если пароля ещё нет — спрашиваем)
-      const remote = migrate(Vault.isEnvelope(raw)
+      const remote = raw === null ? null : migrate(Vault.isEnvelope(raw)
         ? (passphrase ? await Vault.decrypt(raw, passphrase) : await unlock(raw))
         : raw);
-      if (remote && remote.updatedAt > state.updatedAt) {
-        state = remote;
-        await persistLocal();
-        render();
+      const remoteChanged = got.etag !== (meta.etag || null);
+      let localChanged = state.updatedAt !== meta.updatedAt;
+
+      if (remote && remoteChanged) {
+        if (!meta.etag) {
+          // Первая синхронизация на этом устройстве: берём облачную версию, если она новее
+          if (remote.updatedAt > state.updatedAt) {
+            state = remote; await persistLocal(); render(); localChanged = false;
+          }
+        } else if (localChanged) {
+          // Менялись оба журнала: ничего не затираем, сохраняем облачную копию как резерв
+          localStorage.setItem(CLOUD_BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: raw }));
+          setStatus(CONFLICT_TEXT);
+          return false;
+        } else {
+          // На этом устройстве изменений не было: берём облачную версию целиком
+          state = remote; await persistLocal(); render(); localChanged = false;
+        }
       }
-      await S.upload(passphrase ? await Vault.encrypt(state, passphrase) : state);
+
+      if (localChanged || !remote) {
+        // Снимок состояния: правки, сделанные во время шифрования, уйдут в следующую синхронизацию
+        const snapshot = JSON.parse(JSON.stringify(state));
+        const payload = passphrase ? await Vault.encrypt(snapshot, passphrase) : snapshot;
+        // If-Match: запись пройдёт, только если файл в облаке не менялся с момента чтения
+        const etag = await S.upload(payload, got.etag || undefined);
+        writeSyncMeta({ etag, updatedAt: snapshot.updatedAt });
+      } else {
+        writeSyncMeta({ etag: got.etag, updatedAt: state.updatedAt });
+      }
       setStatus('OneDrive: сохранено ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
       return true;
     } catch (e) {
-      setStatus('Ошибка OneDrive: ' + e.message);
+      if (e.code === 'conflict') {
+        setStatus('Файл в OneDrive изменён другим устройством во время синхронизации. Нажмите «Синхронизировать» ещё раз.');
+      } else {
+        setStatus('Ошибка OneDrive: ' + e.message);
+      }
       return false;
     }
   }
@@ -1552,7 +1589,12 @@
         if (S.connected && !(await syncNow())) throw new Error('сначала синхронизируйте журнал, пароль не изменён');
         passphrase = p1;
         await persistLocal();
-        if (S.connected) await S.upload(await Vault.encrypt(state, passphrase));
+        if (S.connected) {
+          // Новый пароль: помечаем журнал изменённым, чтобы синхронизация переписала облачный файл
+          state.updatedAt = new Date().toISOString();
+          await persistLocal();
+          if (!(await syncNow())) throw new Error('не удалось записать в OneDrive, пароль изменён только на этом устройстве');
+        }
       }
       f.reset();
       renderCrypto();
