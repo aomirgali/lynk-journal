@@ -7,6 +7,9 @@
 
   const FORMAT = 'AES-GCM-PBKDF2';
   const ITER = 600000;
+  // Допустимый диапазон итераций из файла (защита от зависания и отказа в обслуживании)
+  const MIN_ITER = 100000;
+  const MAX_ITER = 2000000;
   const enc = new TextEncoder();
   const dec = new TextDecoder();
 
@@ -53,9 +56,24 @@
   /** Открывает конверт паролем. Неверный пароль → понятная ошибка. */
   async function decrypt(env, passphrase) {
     if (!isEnvelope(env)) throw new Error('Данные не зашифрованы');
+    // Проверяем параметры из файла до работы PBKDF2: повреждённый конверт не должен вешать вкладку
+    const iterations = env.iterations === undefined ? ITER : env.iterations;
+    if (env.version !== undefined && env.version !== 1) throw new Error('Неизвестная версия шифрования');
+    if (!Number.isInteger(iterations) || iterations < MIN_ITER || iterations > MAX_ITER) {
+      throw new Error('Повреждённые данные: недопустимое число итераций');
+    }
+    let salt, iv, cipher;
     try {
-      const key = await deriveKey(passphrase, fromB64(env.salt), env.iterations || ITER);
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv) }, key, fromB64(env.data));
+      salt = fromB64(env.salt);
+      iv = fromB64(env.iv);
+      cipher = fromB64(env.data);
+    } catch (e) {
+      throw new Error('Повреждённые данные: не читается base64');
+    }
+    if (salt.length !== 16 || iv.length !== 12) throw new Error('Повреждённые данные: неверный размер соли или IV');
+    try {
+      const key = await deriveKey(passphrase, salt, iterations);
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
       return JSON.parse(dec.decode(plain));
     } catch (e) {
       throw new Error('Неверный пароль или повреждённые данные');

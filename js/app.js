@@ -220,7 +220,7 @@
       <th class="l">Дата</th><th>Пробег, км</th><th class="l">Место</th><th class="l grade">Марка бензина</th>
       <th class="fuel">Топливо, тг</th><th class="fuel">Цена, тг/л</th><th class="fuel">Остаток топлива до, л</th>
       <th class="elec">Заряд, тг</th><th class="elec">Цена, тг/кВт·ч</th><th class="elec">Остаток заряда до, кВт·ч</th><th></th></tr>` +
-      list.map((e) => `<tr data-key="${e.id}">
+      list.map((e) => `<tr data-key="${esc(e.id)}">
         <td class="l">${fmtDate(e.date)}</td>
         <td>${fmt(+e.odometer)}</td>
         <td class="l">${esc(e.station)}${e.multiRefuel ? ' <span class="pill">несколько заправок</span>' : ''}</td>
@@ -231,8 +231,8 @@
         <td class="elec">${e.elecSum ? fmt(+e.elecSum, 2) : '—'}</td>
         <td class="elec">${e.elecPrice ? fmt(+e.elecPrice, 2) : '—'}</td>
         <td class="elec">${fmt(+e.elecLeftBefore, 3)}</td>
-        <td class="act"><button class="btn small ghost" data-edit="${e.id}">Изм.</button>
-            <button class="btn small danger" data-del="${e.id}">×</button></td></tr>`).join('');
+        <td class="act"><button class="btn small ghost" data-edit="${esc(e.id)}">Изм.</button>
+            <button class="btn small danger" data-del="${esc(e.id)}">×</button></td></tr>`).join('');
     stationListFor('');
 
     const periods = C.computePeriods(c.events, c.engine, c.tankVolume, c.batteryKwh).slice().reverse();
@@ -258,7 +258,7 @@
         <td class="hyb">${fmt(p.fuelPer100, 2)}</td>
         <td class="elec">${fmt(p.kwhPer100, 2)}</td>
         <td class="${tengeClass(p, avgByMonth)}">${fmt(p.tengePerKm, 2)}</td>
-        <td class="l">${status}</td><td class="act"><button class="btn small ghost" data-edit="${p.from}">Изменить</button></td></tr>`;
+        <td class="l">${status}</td><td class="act"><button class="btn small ghost" data-edit="${esc(p.from)}">Изменить</button></td></tr>`;
       }).join('');
   }
 
@@ -271,14 +271,14 @@
     $('repairsTable').innerHTML = `<tr>
       <th class="l">Дата</th><th class="l">Работа / запчасть</th><th>Стоимость, тг</th>
       <th>Пробег, км</th><th class="l">Примечание</th><th></th></tr>` +
-      list.map((r) => `<tr data-key="${r.id}">
+      list.map((r) => `<tr data-key="${esc(r.id)}">
         <td class="l">${fmtDate(r.date)}</td>
         <td class="l">${esc(r.item)}</td>
         <td>${fmt(+r.cost)}</td>
         <td>${r.odometer ? fmt(+r.odometer) : '—'}</td>
         <td class="l">${esc(r.note)}</td>
-        <td class="act"><button class="btn small ghost" data-redit="${r.id}">Изм.</button>
-            <button class="btn small danger" data-rdel="${r.id}">×</button></td></tr>`).join('') +
+        <td class="act"><button class="btn small ghost" data-redit="${esc(r.id)}">Изм.</button>
+            <button class="btn small danger" data-rdel="${esc(r.id)}">×</button></td></tr>`).join('') +
       `<tr><th class="l">Итого</th><th></th><th>${fmt(total)}</th><th></th><th></th><th></th></tr>`;
   }
 
@@ -405,7 +405,9 @@
   // ---------- Машины ----------
   // Логотип: ссылка пользователя, либо из каталога по марке, либо буква марки
   function logoHtml(make, customUrl) {
-    const src = customUrl || (window.Brands && Brands.logoUrl(make));
+    // Свой логотип принимаем только по https; иначе берём из каталога
+    const custom = /^https:\/\//i.test(String(customUrl || '')) ? customUrl : '';
+    const src = custom || (window.Brands && Brands.logoUrl(make));
     const letter = esc(String(make || '?').trim().charAt(0).toUpperCase());
     if (!src) return `<span class="logo nologo" data-l="${letter}"></span>`;
     return `<span class="logo" data-l="${letter}"><img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nologo')"></span>`;
@@ -488,13 +490,13 @@
     $('carsTable').innerHTML = `<tr><th class="l">Машина</th><th class="l">Двигатель</th><th>Год</th><th>Стартовый пробег, км</th><th>Записей</th><th></th></tr>` +
       state.cars.map((c) => `<tr>
         <td class="l"><span class="carCell">${logoHtml(c.make, c.logo)}<span>${esc(carName(c))}${c.generation ? ' · ' + esc(c.generation) : ''}${c.id === state.activeCarId ? ' <span class="pill">активна</span>' : ''}</span></span></td>
-        <td class="l">${ENGINES[c.engine] || c.engine}</td>
-        <td>${c.year || '—'}</td>
+        <td class="l">${esc(ENGINES[c.engine] || c.engine)}</td>
+        <td>${esc(c.year || '—')}</td>
         <td>${fmt(+c.startOdometer)}</td>
         <td>${c.events.length}</td>
-        <td><button class="btn small ghost" data-cactive="${c.id}">Выбрать</button>
-            <button class="btn small ghost" data-cedit="${c.id}">Изм.</button>
-            <button class="btn small danger" data-cdel="${c.id}">×</button></td></tr>`).join('');
+        <td><button class="btn small ghost" data-cactive="${esc(c.id)}">Выбрать</button>
+            <button class="btn small ghost" data-cedit="${esc(c.id)}">Изм.</button>
+            <button class="btn small danger" data-cdel="${esc(c.id)}">×</button></td></tr>`).join('');
     const sel = $('carSelect');
     sel.innerHTML = state.cars.map((c) => `<option value="${c.id}">${esc(carName(c))}</option>`).join('');
     if (state.activeCarId) sel.value = state.activeCarId;
