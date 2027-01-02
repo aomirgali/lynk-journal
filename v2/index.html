@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f3b57">
+<meta name="apple-mobile-web-app-title" content="Журнал авто">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Журнал авто</title>
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7785; --accent:#1f6fb4; --ok:#1d8a4e; --bad:#c0392b; --line:#e2e7ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#1f3b57; color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  .head-left { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #carSelect { width:auto; min-width:200px; background:#fff; color:var(--ink); }
+  nav { display:flex; gap:6px; flex-wrap:wrap; }
+  nav button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font-size:14px; }
+  nav button.active { background:#fff; color:#1f3b57; font-weight:600; }
+  main { padding:16px; max-width:1100px; margin:0 auto; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card .label { color:var(--muted); font-size:13px; }
+  .card .value { font-size:24px; font-weight:700; margin-top:4px; }
+  .card .unit { color:var(--muted); font-size:13px; }
+  .card.hero { border-color:var(--accent); }
+  h2 { font-size:17px; margin:20px 0 8px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:visible; font-size:14px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { white-space:normal; line-height:1.25; vertical-align:middle; text-align:center; }
+  td.l { white-space:normal; }
+  /* Компьютер и планшет: таблица занимает ширину экрана, заголовки переносятся, шапка остаётся видимой при прокрутке */
+  @media (min-width:641px) {
+    .scroll { overflow:visible; }
+    table tr:first-child th { position:sticky; top:calc(var(--hdr, 64px) + var(--formH, 0px)); z-index:3; box-shadow:inset 0 -2px 0 rgba(62,242,255,.5); }
+  }
+  @media (min-width:641px) and (max-width:1100px) {
+    table { font-size:12px; }
+    th, td { padding:6px 5px; }
+  }
+  th { background:#eef3f8; color:var(--muted); font-weight:600; font-size:12px; }
+  td.l { text-align:left; }
+  tr.bad td { color:var(--bad); }
+  .scroll { border-radius:10px; }
+  .btn { background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-size:14px; display:inline-block; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .btn.danger { background:var(--bad); }
+  .btn.small { padding:4px 8px; font-size:12px; }
+  td.act { white-space:nowrap; }
+  td.act .btn + .btn { margin-left:6px; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--line); margin-bottom:12px; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
+  input, select { font:inherit; padding:8px; border:1px solid #c9d2dd; border-radius:8px; color:var(--ink); background:#fff; width:100%; }
+  .range { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:12px; }
+  .range label { min-width:160px; }
+  .hint { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .note { background:#fff8e1; border:1px solid #f0d988; padding:10px 12px; border-radius:10px; font-size:13px; margin:10px 0; }
+  .card-box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .chart-wrap { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; }
+  #chartSvg { width:100%; height:auto; display:block; }
+  #chartSvg .grid { stroke:#e8edf3; stroke-width:1; }
+  #chartSvg .axis { fill:var(--muted); font-size:12px; }
+  #chartSvg .series { fill:none; stroke:var(--accent); stroke-width:2.5; }
+  #chartSvg .bar { fill:var(--accent); opacity:.85; }
+  #chartSvg .bar:hover { opacity:1; }
+  #chartSvg .avg { stroke:var(--ok); stroke-width:1.5; stroke-dasharray:6 4; }
+  .status { font-size:13px; color:#cfe0f2; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#eef3f8; color:var(--muted); }
+  .pill.bad { background:#fde8e6; color:var(--bad); }
+  .hidden { display:none !important; }
+  /* Поля и колонки зависят от типа двигателя (data-engine на body) */
+  body[data-engine="petrol"] .elec, body[data-engine="diesel"] .elec,
+  body[data-engine="electric"] .fuel, body[data-engine="petrol"] .hyb,
+  body[data-engine="diesel"] .hyb, body[data-engine="electric"] .hyb { display:none !important; }
+  body[data-engine="diesel"] .grade, body[data-engine="electric"] .grade { display:none !important; }
+  .colh { position:relative; }
+  .rz { position:absolute; right:0; top:0; bottom:0; width:10px; cursor:col-resize; touch-action:none; }
+  .rz:hover { background:rgba(31,111,180,.25); }
+  .colbar { margin:8px 0 6px; }
+  .colsPanel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:6px; max-width:460px; }
+  .colsList { max-height:320px; overflow:auto; }
+  .colRow { display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px solid var(--line); }
+  .colName { flex:1; font-size:14px; }
+  .colRow.off .colName { color:var(--muted); }
+  .stn-row { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .stn-row span { flex:1; }
+  /* Телефон (до 640 px): крупные кнопки, одна колонка форм, таблицы с прокруткой и закреплённым первым столбцом */
+  @media (max-width:640px) {
+    header { padding:10px 12px; gap:6px; }
+    header h1 { font-size:16px; }
+    .head-left { width:100%; justify-content:flex-start; }
+    .head-left h1 { flex:1 1 auto; }
+    #carSelect { min-width:0; width:100%; font-size:16px; padding:10px; }
+    nav { width:100%; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:2px; }
+    nav::-webkit-scrollbar { display:none; }
+    nav button { flex:0 0 auto; padding:10px 14px; font-size:15px; }
+    .status { width:100%; font-size:12px; }
+    main { padding:10px; }
+    h2 { font-size:16px; margin:16px 0 8px; }
+    .btn { padding:12px 14px; font-size:15px; }
+    .btn.small { padding:8px 10px; font-size:13px; }
+    .toolbar { gap:6px; }
+    .toolbar .btn { flex:1 1 auto; text-align:center; }
+    form.grid { grid-template-columns:1fr; padding:12px; }
+    input, select { font-size:16px; padding:11px; }
+    .range { flex-direction:column; align-items:stretch; gap:8px; }
+    .range label { min-width:0; width:100%; }
+    .range .btn { width:100%; }
+    .cards { grid-template-columns:1fr 1fr; gap:8px; }
+    .card { padding:10px; }
+    .card .label { font-size:12px; }
+    .card .value { font-size:19px; }
+    .card .unit { font-size:12px; }
+    .scroll { margin:0 -10px; border-radius:0; }
+    table { border-radius:0; }
+    /* Таблицы на телефоне: каждая запись — карточка, подписи берутся из заголовков (data-label) */
+    table, tbody { display:block; background:transparent; border-radius:0; overflow:visible; }
+    thead, table tr:first-child { display:none; }
+    table tr { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; margin:0 0 10px; padding:4px 12px; }
+    table td { display:flex; justify-content:space-between; align-items:center; gap:12px; border:0; border-bottom:1px solid var(--line); padding:8px 0; font-size:15px; text-align:right; white-space:normal; }
+    table td:last-child { border-bottom:0; }
+    table td, table th { width:auto !important; min-width:0 !important; max-width:none !important; }
+    table td::before { content:attr(data-label); color:var(--muted); font-size:13px; text-align:left; flex:0 0 42%; }
+    table td:has(button) { justify-content:flex-end; gap:8px; }
+    table td:has(button)::before { display:none; }
+    table td button { min-height:40px; min-width:44px; font-size:15px; }
+    .colbar .btn { width:100%; }
+    .colsPanel { max-width:100%; }
+    .stn-row { flex-wrap:wrap; }
+    .stn-row span { flex:1 1 100%; }
+    .chart-wrap { margin:0 -10px; border-radius:0; overflow-x:auto; padding:6px 0; }
+    #chartSvg { min-width:640px; }
+    .hint { font-size:12px; }
+    .note { font-size:13px; }
+    header { padding-top:calc(10px + env(safe-area-inset-top)); padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); }
+    main { padding-left:calc(10px + env(safe-area-inset-left)); padding-right:calc(10px + env(safe-area-inset-right)); padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  }
+  /* Маленькие экраны (iPhone SE, mini, старые Android до 380 px) */
+  @media (max-width:380px) {
+    .card .value { font-size:17px; }
+    .cards { gap:6px; }
+    nav button { padding:9px 10px; font-size:14px; }
+    .card .label, .card .unit { font-size:11px; }
+  }
+  /* Планшеты и широкие экраны: контент по центру, карточки в ряд */
+  @media (min-width:641px) {
+    main { padding:20px; }
+    .cards { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+    .chart-wrap { padding:16px; }
+  }
+  @media (min-width:641px) and (max-width:1024px) {
+    main { max-width:900px; }
+  }
+  /* Альбомная ориентация телефона: шапка в одну строку, меньше высота */
+  @media (orientation:landscape) and (max-height:500px) {
+    header { padding:6px 12px; }
+    header h1 { font-size:14px; }
+    #carSelect { min-width:160px; padding:4px; }
+  }
+  /* Сенсорный экран: кнопки и поля не меньше 44 px */
+  @media (hover:none) and (pointer:coarse) {
+    nav button, .btn { min-height:44px; }
+    input, select { min-height:44px; }
+    .rz { width:24px; }
+  }
+  /* Тёмная тема по настройке телефона */
+  @media (prefers-color-scheme:dark) {
+    :root { --bg:#111820; --card:#1b2531; --ink:#e6ecf2; --muted:#9aa8b8; --accent:#4d9be0; --line:#2c3a4a; }
+    body { background:var(--bg); }
+    header { background:#0c1620; }
+    th { background:#223040; }
+    input, select { background:#111820; color:var(--ink); border-color:#3a4a5c; }
+    #carSelect { background:#111820; color:var(--ink); }
+    .note { background:#3a3320; border-color:#6b5c2a; color:var(--ink); }
+    .pill { background:#223040; }
+    .pill.bad { background:#4a2521; }
+    .btn.ghost { background:transparent; }
+    #chartSvg .grid { stroke:#2c3a4a; }
+    .colsPanel { background:var(--card); }
+    .logo { background:#fff; }
+  }
+  /* Логотип марки: белая плашка, если логотипа нет — буква марки */
+  .logo { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; flex:0 0 32px; border-radius:8px; background:#fff; border:1px solid var(--line); overflow:hidden; vertical-align:middle; }
+  .logo img { width:22px; height:22px; object-fit:contain; }
+  .logo.nologo img { display:none; }
+  .logo.nologo::after { content:attr(data-l); font-weight:700; color:var(--accent); font-size:15px; }
+  .carCell { display:flex; align-items:center; gap:8px; }
+  .lock { position:fixed; inset:0; background:rgba(20,30,40,.65); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .lock-box { background:var(--card); padding:20px; border-radius:12px; width:100%; max-width:380px; display:flex; flex-direction:column; gap:10px; }
+  .lock-box h2 { margin:0; }
+  html { scroll-padding-top: 90px; }
+  .subtabs { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 14px; }
+  .subtabs button { background:var(--card); color:var(--accent); border:1px solid var(--accent); padding:8px 14px; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; }
+  .subtabs button.active { background:var(--accent); color:#fff; font-weight:600; }
+  .unitRow { display:flex; gap:6px; align-items:center; }
+  .unitRow input { flex:1; min-width:0; }
+  .unitRow select { width:auto; flex:0 0 auto; }
+  .unitHint { min-height:1em; }
+  @media (max-width:640px) {
+    .subtabs { width:100%; }
+    .subtabs button { flex:1 1 auto; min-height:44px; font-size:15px; }
+    .unitRow select { min-height:44px; font-size:16px; }
+  }
+  /* Форма заправки закреплена: на компьютере — под шапкой при прокрутке таблицы,
+     на телефоне — панелью снизу экрана, поверх таблицы. */
+  :root { --hdr: 64px; }
+  html { overflow-anchor:none; } /* без «прыжков» страницы, когда форма появляется или скрывается над таблицей */
+  #eventForm { position:sticky; top:calc(var(--hdr) + 8px); z-index:4; max-height:calc(100vh - var(--hdr) - 24px); overflow-y:auto; background:var(--card); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.14); }
+  @media (max-width:640px) {
+    #eventForm { position:fixed; left:0; right:0; bottom:0; top:auto; max-height:62vh; max-height:62dvh; margin:0; border-radius:16px 16px 0 0; z-index:30; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+    body.evform-open #subEvents { padding-bottom:64vh; padding-bottom:64dvh; }
+  }
+  /* Марка топлива и расход тг/км: цвета */
+  .gtag { display:inline-block; padding:2px 9px; border-radius:999px; font-weight:600; font-size:13px; white-space:nowrap; }
+  td.kpk-hi { background:rgba(239,68,68,.28); }
+  td.kpk-ok { background:rgba(34,197,94,.28); }
+  td.kpk-lo { background:rgba(59,130,246,.28); }
+  .combo { position:relative; display:block; }
+  .combo-list { position:absolute; left:0; right:0; top:100%; margin-top:4px; z-index:20; background:var(--card); border:1px solid var(--line); border-radius:8px; max-height:280px; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .combo-list div { padding:9px 10px; font-size:15px; color:var(--ink); cursor:pointer; border-bottom:1px solid var(--line); }
+  .combo-list div:last-child { border-bottom:0; }
+  .combo-list div:hover { background:#eef3f8; }
+  .combo-list div.top { font-weight:700; }
+  .combo-list div.top.last { border-bottom:2px solid var(--accent); }
+  .combo-list .empty { color:var(--muted); font-weight:400; cursor:default; }
+  @media (max-width:640px) { .combo-list div { padding:12px 12px; font-size:16px; } }
+  @media (prefers-color-scheme:dark) { .combo-list div:hover { background:var(--line); } }
+  .logo.head-logo { width:38px; height:38px; flex:0 0 38px; border-radius:10px; }
+  .logo.head-logo img { width:26px; height:26px; }
+  .logo.head-logo.nologo::after { font-size:17px; }
+  /* ===== Тема «Неон» + макет (вариант A + сводка по макету) ===== */
+  :root { --bg:#070b14; --card:rgba(16,24,40,.72); --ink:#e8f0ff; --muted:#8193b3; --accent:#3ef2ff; --accent-2:#8b5cf6; --ok:#b4ff5e; --bad:#ff5d7a; --line:rgba(120,170,255,.16); --soft:rgba(62,242,255,.08); --panel-2:rgba(10,16,30,.8); --glow:0 0 24px rgba(62,242,255,.35); color-scheme:dark; }
+  body { font:14px/1.45 "SF Pro Display", "Segoe UI", system-ui, sans-serif; color:var(--ink); margin:0; min-height:100vh; background:
+    radial-gradient(900px 500px at 85% -10%, rgba(139,92,246,.28), transparent 60%),
+    radial-gradient(800px 500px at -10% 20%, rgba(62,242,255,.18), transparent 60%), var(--bg); background-attachment:fixed; }
+  header { background:rgba(7,11,20,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  header h1 { color:var(--ink); font-size:18px; font-weight:800; letter-spacing:.3px; }
+  #carSelect { background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:999px; }
+  nav button { background:transparent; color:var(--muted); border:1px solid transparent; font-weight:600; border-radius:12px; }
+  nav button:hover { color:var(--ink); background:var(--soft); }
+  nav button.active { background:linear-gradient(135deg,var(--accent),#7af7ff); color:#05101c; box-shadow:var(--glow); border-color:transparent; }
+  main { background:transparent; }
+  h2 { color:var(--ink); font-size:17px; font-weight:800; letter-spacing:.3px; margin:22px 0 10px; }
+  .card, .card-box, .chart-wrap, form.grid { background:var(--card); border:1px solid var(--line); border-radius:18px; backdrop-filter:blur(14px); }
+  .card { padding:16px 18px; }
+  .card .label { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+  .card .value { color:var(--ink); font-size:24px; font-weight:800; letter-spacing:-.4px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .card .unit { color:var(--muted); font-size:13px; }
+  .card.hero { border-color:rgba(62,242,255,.55); box-shadow:var(--glow); }
+  .card.hero .value { background:linear-gradient(90deg,#fff,var(--accent)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .scroll { background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:clip; }
+  table { background:transparent; font-size:13px; }
+  th { background:linear-gradient(180deg, rgba(44,78,140,.6), rgba(14,24,44,.94)); color:#d6ebff; text-transform:uppercase; letter-spacing:.6px; font-size:11px; font-weight:700; box-shadow:inset 0 -2px 0 rgba(62,242,255,.5); text-align:center; vertical-align:middle; padding:12px 10px; }
+  th.l { text-align:center; }
+  th, td { border-bottom:1px solid var(--line); color:var(--ink); }
+  tbody tr:hover td { background:rgba(62,242,255,.06); }
+  tbody tr.row-sel td { background:rgba(62,242,255,.18); }
+  .btn { background:linear-gradient(135deg,var(--accent),#7af7ff); color:#05101c; border:0; border-radius:12px; font-weight:700; box-shadow:var(--glow); }
+  .btn:hover { box-shadow:0 0 34px rgba(62,242,255,.5); }
+  .btn.ghost { background:transparent; color:var(--accent); border:1px solid rgba(62,242,255,.4); box-shadow:none; }
+  .btn.danger { background:linear-gradient(135deg,#ff5d7a,#ff9a6b); color:#16060b; box-shadow:0 0 20px rgba(255,93,122,.35); border:0; }
+  .subtabs button { background:transparent; color:var(--accent); border:1px solid rgba(62,242,255,.35); border-radius:12px; }
+  .subtabs button.active { background:linear-gradient(135deg,var(--accent),#7af7ff); color:#05101c; border-color:transparent; }
+  label { color:var(--muted); font-size:12px; font-weight:600; }
+  input, select { background:rgba(4,8,18,.7); color:var(--ink); border:1px solid var(--line); border-radius:11px; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(62,242,255,.18); }
+  .note { background:rgba(255,181,71,.08); border-color:rgba(255,181,71,.35); color:var(--ink); border-radius:12px; }
+  .pill { background:var(--panel-2); color:var(--muted); border:1px solid var(--line); }
+  .pill.bad { background:rgba(255,93,122,.12); color:var(--bad); border-color:rgba(255,93,122,.4); }
+  .hint, .status { color:var(--muted); }
+  #chartSvg .grid { stroke:rgba(120,170,255,.12); }
+  #chartSvg .series { stroke:var(--accent); }
+  #chartSvg .bar { fill:var(--accent); }
+  #chartSvg .avg { stroke:var(--accent-2); }
+  td.kpk-hi { background:rgba(255,93,122,.18); }
+  td.kpk-ok { background:rgba(180,255,94,.14); }
+  td.kpk-lo { background:rgba(62,242,255,.16); }
+  .combo-list { background:#0c1426; border-color:var(--line); border-radius:12px; }
+  .combo-list div:hover { background:rgba(62,242,255,.08); }
+
+  /* Главная сводка (по макету) */
+  .dash { margin-bottom:8px; }
+  .dash-top { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
+  .dash-hi { font-size:26px; font-weight:800; letter-spacing:-.4px; color:var(--ink); }
+  .dash-date { color:var(--muted); font-size:14px; text-transform:capitalize; }
+  .dash-new { padding:12px 20px; font-size:15px; }
+  .dash-car { display:grid; grid-template-columns:1fr 300px; gap:18px; padding:20px; margin-bottom:14px; background:linear-gradient(135deg,rgba(62,242,255,.10),rgba(139,92,246,.08)), var(--card); }
+  .dash-car-head { display:flex; align-items:center; gap:14px; }
+  .dash-logo { width:56px; height:56px; border-radius:16px; background:rgba(4,8,18,.7); border:1px solid var(--line); display:grid; place-items:center; overflow:hidden; flex:0 0 56px; box-shadow:var(--glow); }
+  .dash-logo img { max-width:44px; max-height:44px; object-fit:contain; }
+  .dash-name { font-size:20px; font-weight:800; letter-spacing:-.3px; }
+  .dash-sub { color:var(--muted); font-size:14px; margin-top:2px; }
+  .dash-meters { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:18px; }
+  .meter { background:rgba(4,8,18,.55); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .meter span { display:block; color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+  .meter b { display:block; font-size:16px; font-weight:800; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .meter i { display:block; height:6px; background:rgba(120,170,255,.12); border-radius:999px; margin-top:8px; overflow:hidden; }
+  .meter i em { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent-2),var(--accent)); border-radius:999px; box-shadow:0 0 10px rgba(62,242,255,.5); }
+  .dash-photo { position:relative; border-radius:14px; overflow:hidden; min-height:180px; background:radial-gradient(circle at 50% 40%,rgba(62,242,255,.15),transparent 70%), rgba(4,8,18,.6); border:1px solid var(--line); display:grid; place-items:center; }
+  .dash-photo img { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
+  .dash-photo.empty img { display:none; }
+  .dash-photo .credit { position:absolute; right:8px; bottom:6px; font-size:10px; color:rgba(255,255,255,.6); }
+  .dash-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+  .kpi { padding:14px 16px; }
+  .kpi-k { color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+  .kpi-v { font-size:20px; font-weight:800; letter-spacing:-.3px; margin-top:6px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .dash-grid { display:grid; grid-template-columns:1.25fr 1fr; gap:14px; }
+  .dash-grid .card { padding:18px; }
+  .dash-h h3 { margin:0 0 10px; font-size:15px; font-weight:800; }
+  .rec { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .rec:last-child { border-bottom:0; }
+  .rec-ico { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; font-size:17px; flex:0 0 38px; }
+  .rec-ico.f { background:rgba(62,242,255,.12); }
+  .rec-ico.e { background:rgba(180,255,94,.12); }
+  .rec-main { flex:1; min-width:0; }
+  .rec-main b, .rec-side b { display:block; font-size:14px; font-weight:700; }
+  .rec-main span, .rec-side span { display:block; color:var(--muted); font-size:12px; }
+  .rec-side { text-align:right; }
+  .filters { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin:0 0 12px; }
+  .filters label { flex:1 1 150px; min-width:130px; font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
+  .filters #fCount { align-self:center; }
+  #segmentsTable th.per { width:1%; }
+  #segmentsTable td.per { white-space:nowrap; }
+  #segmentsTable th.odo, #segmentsTable td.odo { white-space:nowrap; min-width:210px; width:30%; }
+  tr.linked td { background:rgba(62,242,255,.09); box-shadow:inset 3px 0 0 #3ef2ff; text-align:left; white-space:normal; padding:10px 14px; }
+  .linked-grid { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; align-items:center; }
+  .linked-grid b { color:var(--muted); font-weight:600; }
+  #dashChart { width:100%; height:auto; display:block; }
+  #dashChart .ax { fill:var(--muted); font-size:12px; }
+  #dashChart .vl { fill:var(--ink); font-size:12px; font-weight:700; }
+
+  /* Компьютер: боковое меню с горами, как в макете */
+  @media (min-width:761px) {
+    header { position:fixed; left:0; top:0; bottom:0; width:240px; height:100vh; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:20px; padding:26px 16px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 170 L30 110 L55 130 L95 42 L130 112 L160 78 L200 124 L240 92 L240 170Z' fill='%23214478'/%3E%3Cpath d='M0 170 L50 128 L90 150 L140 98 L185 140 L240 118 L240 170Z' fill='%232f5a99'/%3E%3Cpath d='M95 42 L104 64 L97 60 L88 70 L95 42Z M140 98 L146 110 L138 106Z' fill='%23e8f6ff' opacity='.85'/%3E%3C/svg%3E") bottom left / 240px 170px repeat-x, linear-gradient(180deg,rgba(7,11,20,.96),rgba(9,16,32,.96)); box-shadow:1px 0 0 var(--line); overflow-y:auto; z-index:20; }
+    header h1 { font-size:19px; text-align:center; }
+    .head-left { flex-direction:column; align-items:stretch; gap:10px; }
+    #carSelect { background:rgba(62,242,255,.08); color:var(--ink); width:100%; }
+    #carSelect option { color:var(--ink); background:#0c1426; }
+    nav { flex-direction:column; gap:6px; }
+    nav button { text-align:left; padding:12px 14px; font-size:15px; }
+    nav button.active { box-shadow:0 0 22px rgba(62,242,255,.45); }
+    main { margin-left:240px; max-width:none; padding:26px 28px 60px; }
+    th, td { padding:6px 6px; font-size:12px; white-space:normal; }
+    th { font-size:10px; }
+    #eventForm { top:8px; }
+  }
+  @media (min-width:761px) and (max-width:1100px) {
+    .dash-kpis { grid-template-columns:repeat(2,1fr); }
+    .dash-grid { grid-template-columns:1fr; }
+    .dash-car { grid-template-columns:1fr; }
+  }
+
+  /* Телефон: шапка сверху, вкладки внизу */
+  @media (max-width:760px) {
+    header nav { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; gap:0; padding:6px 6px calc(8px + env(safe-area-inset-bottom)); background:rgba(7,11,20,.94); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(0,0,0,.4); border-radius:0; backdrop-filter:blur(12px); }
+    header nav button { flex:1 1 0; min-width:0; padding:8px 2px; font-size:11px; line-height:1.2; }
+    header nav button.active { box-shadow:var(--glow); }
+    main { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+    .dash-new { width:100%; padding:15px; font-size:16px; border-radius:16px; }
+    .dash-top { display:block; }
+    .dash-top > div { margin-bottom:12px; }
+    .dash-hi { font-size:24px; }
+    .dash-car { grid-template-columns:1fr; }
+    .dash-photo { min-height:150px; }
+    .dash-meters { grid-template-columns:1fr; gap:8px; }
+    .meter { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+    .meter span { width:70px; }
+    .meter b { margin:0; }
+    .meter i { flex:1 1 100%; }
+    .dash-kpis { grid-template-columns:repeat(2,1fr); gap:10px; }
+    .dash-grid { grid-template-columns:1fr; }
+    .dash-chart { display:none; }
+    .kpi-v { font-size:18px; }
+    #eventForm { bottom:calc(72px + env(safe-area-inset-bottom)); }
+    table tr { background:var(--card); border:1px solid var(--line); border-radius:16px; }
+    .scroll { background:transparent; border:0; }
+  }
+
+  /* ===== Плитки: ярче и объёмнее (как в макете) ===== */
+  .card, .dash-car, .dash-grid .card { background:linear-gradient(160deg, rgba(34,50,90,.92), rgba(12,20,38,.94)); border:1px solid rgba(62,242,255,.28); box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 14px 34px rgba(0,0,0,.45), 0 0 0 1px rgba(139,92,246,.08); transition:transform .18s ease, box-shadow .18s ease; }
+  .kpi { position:relative; overflow:hidden; }
+  .kpi::before { content:""; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg,var(--accent),var(--accent-2)); box-shadow:0 0 14px rgba(62,242,255,.6); }
+  .kpi:hover, .card:hover { transform:translateY(-2px); box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 18px 40px rgba(0,0,0,.5), 0 0 28px rgba(62,242,255,.18); }
+  .kpi-k { color:#a9c4ff; }
+  .kpi-v { font-size:24px; background:linear-gradient(180deg,#ffffff,#9ff6ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .dash-car { background:linear-gradient(135deg, rgba(62,242,255,.22), rgba(139,92,246,.22) 55%, rgba(20,30,60,.95)); border-color:rgba(62,242,255,.45); box-shadow:0 18px 44px rgba(31,95,214,.35), 0 0 36px rgba(62,242,255,.18); }
+  .dash-name { font-size:22px; color:#fff; text-shadow:0 0 18px rgba(62,242,255,.35); }
+  .meter { background:linear-gradient(160deg, rgba(62,242,255,.14), rgba(10,16,30,.7)); border-color:rgba(62,242,255,.35); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); }
+  .meter b { color:#fff; font-size:18px; }
+  .meter i { background:rgba(255,255,255,.08); height:8px; }
+  .meter i em { background:linear-gradient(90deg,#8b5cf6,#3ef2ff,#b4ff5e); box-shadow:0 0 16px rgba(62,242,255,.7); }
+  .dash-photo { border-color:rgba(62,242,255,.45); box-shadow:0 0 0 1px rgba(139,92,246,.25), 0 12px 30px rgba(0,0,0,.5); }
+  .rec { padding:12px 6px; margin:0 -6px; border-radius:12px; border-bottom-color:rgba(120,170,255,.12); }
+  .rec:hover { background:rgba(62,242,255,.07); }
+  .rec-ico { box-shadow:0 0 16px rgba(62,242,255,.25); border:1px solid rgba(255,255,255,.12); }
+  .rec-ico.f { background:linear-gradient(135deg,#3ef2ff,#8b5cf6); }
+  .rec-ico.e { background:linear-gradient(135deg,#b4ff5e,#3ef2ff); box-shadow:0 0 16px rgba(180,255,94,.3); }
+  .rec-main b, .rec-side b { color:#fff; font-size:15px; }
+  .rec-side b { color:#9ff6ff; }
+  .dash-h h3 { color:#fff; font-size:16px; text-shadow:0 0 14px rgba(62,242,255,.3); }
+  #dashChart .vl { fill:#fff; }
+  #dashChart .ax { fill:#a9c4ff; }
+  .dash-hi { background:linear-gradient(90deg,#ffffff,#9ff6ff 60%,#c4b5fd); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+  /* ===== Фото машины — фоном под плитками ===== */
+  .dash-car { position:relative; overflow:hidden; display:block; min-height:260px; padding:22px; }
+  .dash-car-main { position:relative; z-index:2; max-width:62%; }
+  .dash-photo { position:absolute; inset:0; min-height:0; border-radius:0; border:0; box-shadow:none; z-index:0; background:none; }
+  .dash-photo img { object-position:50% 60%; }
+  .dash-photo::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(7,11,20,.94) 0%, rgba(7,11,20,.72) 42%, rgba(7,11,20,.1) 100%); }
+  .dash-photo .credit { z-index:1; }
+  .dash-car .meter { background:rgba(7,11,20,.55); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  @media (max-width:1100px) { .dash-car-main { max-width:100%; } .dash-photo::after { background:linear-gradient(180deg, rgba(7,11,20,.55), rgba(7,11,20,.92)); } }
+  @media (max-width:760px) { .dash-car { min-height:0; } .dash-car-main { max-width:100%; } }
+
+  /* ===== Кнопка генерации фото ===== */
+  .photo-gen { position:absolute; top:10px; right:10px; z-index:3; padding:7px 12px; font-size:12px; background:rgba(7,11,20,.7); backdrop-filter:blur(6px); }
+
+  header .gear { display:none; }
+  /* ===== Телефон по макету (цвета — неон) ===== */
+  @media (max-width:760px) {
+    header { position:sticky; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    header .gear { display:grid; place-items:center; position:absolute; right:14px; top:12px; width:42px; height:42px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:18px; box-shadow:var(--glow); cursor:pointer; }
+    header nav { top:auto; height:auto; }
+    header nav button[data-tab=settings] { display:none; }
+    header nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+    header nav button::before { content:""; display:block; width:20px; height:20px; background:currentColor; }
+    .dash-car { display:grid; grid-template-columns:42% 1fr; gap:12px; padding:14px; }
+    .dash-car-main { max-width:100%; }
+    .dash-car-head { flex-direction:column; align-items:flex-start; gap:8px; }
+    .dash-logo { display:none; }
+    .dash-name { font-size:18px; }
+    .dash-photo { order:-1; position:relative; inset:auto; min-height:150px; height:100%; border-radius:14px; border:1px solid var(--line); }
+    .dash-photo::after { background:none; }
+    .dash-photo img { position:absolute; inset:0; }
+    .dash-photo .credit { display:none; }
+    .photo-gen { top:6px; right:6px; padding:5px 8px; font-size:11px; }
+    .dash-meters { margin-top:10px; }
+    .dash-kpis { gap:12px; }
+    .kpi { padding:14px; display:flex; flex-direction:column; }
+    .dash-new { border-radius:18px; box-shadow:0 0 30px rgba(62,242,255,.35); }
+  }
+
+  /* Иконки плиток */
+  .kpi-ico { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; margin-bottom:8px; background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)); border:1px solid rgba(62,242,255,.35); box-shadow:0 0 16px rgba(62,242,255,.25); }
+  .kpi-ico::before { content:""; width:18px; height:18px; background:var(--accent); box-shadow:0 0 8px rgba(62,242,255,.6); }
+  .kpi-ico.k1::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='7' ry='3'/%3E%3Cpath d='M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6'/%3E%3Cpath d='M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='7' ry='3'/%3E%3Cpath d='M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6'/%3E%3Cpath d='M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .kpi-ico.k2::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .kpi-ico.k3::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 16a8.5 8.5 0 1 1 17 0'/%3E%3Cpath d='M12 16l4-4'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 16a8.5 8.5 0 1 1 17 0'/%3E%3Cpath d='M12 16l4-4'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .kpi-ico.k4::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; }
+
+  /* Иконки последних записей */
+  .ri { display:block; width:18px; height:18px; background:var(--accent); box-shadow:0 0 8px rgba(62,242,255,.6); }
+  .ri-fuel { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13'/%3E%3Cpath d='M15 9h2l3 3v7a1.5 1.5 0 0 1-3 0v-3'/%3E%3Cpath d='M7 7h5'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .ri-bolt { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .ri-tool { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .rec-ico { background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)) !important; border:1px solid rgba(62,242,255,.35); }
+  .rec-ico.e { background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)) !important; }
+  .rec-ico.f { background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(139,92,246,.22)) !important; }
+
+  /* Иконки пунктов меню (компьютер и телефон) */
+  header nav button::before { content:""; display:block; width:18px; height:18px; flex:0 0 18px; background:currentColor; }
+  @media (min-width:761px) {
+    header nav button { display:flex; align-items:center; gap:12px; }
+    header nav button::before { width:18px; height:18px; flex:0 0 18px; }
+  }
+    header nav button[data-tab=settings]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=journal]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z'/%3E%3Cpath d='M4 5v16M9 7h7'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z'/%3E%3Cpath d='M4 5v16M9 7h7'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=repairs]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=totals]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10M10 20V4M16 20v-7M22 20H2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V10M10 20V4M16 20v-7M22 20H2'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=chart]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E") center/contain no-repeat; }
+    header nav button[data-tab=cars]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14M4 17v-5l2-5h12l2 5v5'/%3E%3Cpath d='M7 17v2M17 17v2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 17h14M4 17v-5l2-5h12l2 5v5'/%3E%3Cpath d='M7 17v2M17 17v2M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat; }
+.check-row{grid-column:1/-1;flex-direction:row;gap:8px;align-items:center;font-size:.9em}
+.check-row input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}
+.check-row span{color:var(--ink)}
+
+
+  /* Blue dashboard: desktop and mobile follow the supplied mockups. */
+  :root {
+    --bg:#eef3fb;
+    --card:#fff;
+    --ink:#14294b;
+    --muted:#687a96;
+    --accent:#1458d4;
+    --accent-2:#76a6fa;
+    --ok:#17835f;
+    --bad:#c94f55;
+    --line:#dce5f1;
+    --soft:#eaf1ff;
+    --panel-2:#f7f9fd;
+    --glow:0 6px 16px rgba(24,75,167,.2);
+    color-scheme:light;
+  }
+  html { scroll-padding-top:90px; }
+  body {
+    color:var(--ink);
+    background:radial-gradient(1000px 600px at 48% -15%,#fff 0%,#f4f7fc 55%,var(--bg) 100%);
+    background-attachment:fixed;
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  header {
+    color:var(--ink);
+    background:#fff;
+    border:0;
+    box-shadow:0 1px 0 var(--line);
+    backdrop-filter:none;
+  }
+  .head-left { width:100%; }
+  .app-brand { display:flex; align-items:center; gap:10px; }
+  .app-brand-mark { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; }
+  .app-brand-mark svg { width:34px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  header h1 { color:var(--ink); font-size:18px; font-weight:750; letter-spacing:-.35px; }
+  #headLogo { display:none !important; }
+  #carSelect { color:var(--ink); background:#f7f9fd; border:1px solid var(--line); border-radius:10px; }
+  #carSelect option { color:var(--ink); background:#fff; }
+  nav button {
+    color:#566983;
+    background:transparent;
+    border:1px solid transparent;
+    border-radius:12px;
+    font-weight:600;
+    transition:background .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+  }
+  nav button:hover { color:var(--accent); background:#edf3ff; }
+  nav button.active {
+    color:#fff;
+    background:linear-gradient(180deg,#2b6ee8,#1050c5);
+    border-color:#0f4ab8;
+    box-shadow:0 3px 0 #0c3f9f,0 6px 12px rgba(13,64,153,.24),inset 0 1px 0 rgba(255,255,255,.32);
+  }
+  nav button.active:active { transform:translateY(1px); }
+  .status { color:#dce7f8; }
+  main { background:transparent; }
+  h2 { color:var(--ink); font-size:18px; font-weight:750; letter-spacing:-.25px; }
+  .card,.card-box,.chart-wrap,form.grid {
+    color:var(--ink);
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:17px;
+    box-shadow:0 4px 12px rgba(25,55,102,.055),inset 0 1px 0 #fff;
+    backdrop-filter:none;
+  }
+  .card { padding:16px 18px; }
+  .card .label,.card .unit { color:var(--muted); }
+  .card .value { color:var(--ink); }
+  .scroll { background:#fff; border:1px solid var(--line); border-radius:15px; overflow:clip; }
+  table { color:var(--ink); background:transparent; }
+  th {
+    color:#5e708b;
+    background:#f3f6fb;
+    border-bottom:1px solid var(--line);
+    box-shadow:inset 0 -1px 0 var(--line);
+    text-transform:none;
+    letter-spacing:0;
+    font-weight:700;
+  }
+  th,td { color:var(--ink); border-bottom-color:var(--line); }
+  tbody tr:hover td { background:#f6f8fc; }
+  tbody tr.row-sel td { background:#eaf1ff; }
+  .btn {
+    color:#fff;
+    background:linear-gradient(180deg,#3478f3 0%,#1455d0 100%);
+    border:1px solid #124dc0;
+    border-radius:13px;
+    font-weight:700;
+    box-shadow:0 3px 0 #0d3f9f,0 7px 14px rgba(19,76,180,.2),inset 0 1px 0 rgba(255,255,255,.38);
+    transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+  }
+  .btn:hover { filter:brightness(1.04); box-shadow:0 3px 0 #0d3f9f,0 10px 18px rgba(19,76,180,.24),inset 0 1px 0 rgba(255,255,255,.4); }
+  .btn:active { transform:translateY(2px); box-shadow:0 1px 0 #0d3f9f,0 3px 8px rgba(19,76,180,.16),inset 0 1px 2px rgba(10,35,82,.18); }
+  .btn:focus-visible,nav button:focus-visible,.subtabs button:focus-visible,a:focus-visible { outline:3px solid rgba(20,88,212,.28); outline-offset:2px; }
+  .btn.ghost { color:var(--accent); background:#fff; border:1px solid #cbd8eb; box-shadow:0 2px 4px rgba(21,48,91,.08),inset 0 1px 0 #fff; }
+  .btn.ghost:hover { background:#f4f7fc; }
+  .btn.danger { color:#fff; background:linear-gradient(180deg,#d96868,#c34a50); border-color:#b74449; box-shadow:0 2px 0 #98373d,0 5px 10px rgba(150,45,52,.16); }
+  .subtabs button { color:var(--accent); background:#fff; border-color:#cbd8eb; border-radius:11px; }
+  .subtabs button.active { color:#fff; background:linear-gradient(180deg,#3478f3,#1455d0); border-color:#124dc0; box-shadow:0 2px 0 #0d3f9f,0 5px 10px rgba(19,76,180,.16); }
+  label { color:#5f718b; }
+  input,select { color:var(--ink); background:#fff; border:1px solid #ccd7e5; border-radius:10px; }
+  input::placeholder { color:#98a6b9; }
+  input:focus,select:focus { outline:none; border-color:#6b96e5; box-shadow:0 0 0 3px rgba(20,88,212,.13); }
+  .note { color:#685528; background:#fff9e9; border-color:#eddfb5; border-radius:12px; }
+  .pill { color:#536b8d; background:#edf3fd; border:1px solid #d4e1f6; }
+  .pill.bad { color:#a33f44; background:#fff0ef; border-color:#f0d1cf; }
+  .hint { color:var(--muted); }
+  #chartSvg .grid { stroke:#e3eaf4; }
+  #chartSvg .series { stroke:#1458d4; }
+  #chartSvg .bar { fill:#2a68dd; }
+  #chartSvg .avg { stroke:#6f9a80; }
+  td.kpk-hi { background:#fff0ef; }
+  td.kpk-ok { background:#edf8f1; }
+  td.kpk-lo { background:#edf3ff; }
+  .combo-list { color:var(--ink); background:#fff; border-color:var(--line); border-radius:10px; box-shadow:0 10px 24px rgba(22,48,84,.14); }
+  .combo-list div:hover { background:#f1f5fc; }
+
+  .dash { margin:0 auto 14px; max-width:1450px; }
+  .dash-top { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:19px; }
+  .dash-intro { min-width:0; }
+  .dash-hi { color:var(--ink); font-family:Georgia,"Times New Roman",serif; font-size:34px; line-height:1.15; font-weight:700; letter-spacing:-.7px; }
+  .dash-tagline { margin-top:5px; color:#72809a; font-family:Georgia,"Times New Roman",serif; font-size:18px; }
+  .dash-head-actions { display:flex; align-items:center; gap:20px; }
+  .dash-date { color:#364966; font-size:14px; text-transform:capitalize; white-space:nowrap; }
+  .dash-date::before { content:"▦"; display:inline-block; margin-right:9px; color:#243b5e; font-size:17px; }
+  .dash-new { min-width:184px; min-height:50px; padding:12px 19px; font-size:15px; }
+  .dash-car {
+    position:relative;
+    display:block;
+    min-height:306px;
+    overflow:hidden;
+    margin:0 0 17px;
+    padding:25px 27px;
+    border:1px solid #cbd8ea;
+    border-radius:20px;
+    background-color:#dbe7f7;
+    background-image:linear-gradient(90deg,rgba(242,247,255,.98) 0%,rgba(242,247,255,.9) 34%,rgba(242,247,255,.15) 65%,rgba(12,35,70,.06) 100%),url("assets/vehicle-hero.png");
+    background-size:cover;
+    background-position:center;
+    box-shadow:0 7px 17px rgba(24,63,125,.13),inset 0 1px 0 rgba(255,255,255,.75);
+  }
+  .dash-car-main { position:relative; z-index:2; max-width:65%; }
+  .dash-car-head { display:flex; align-items:center; gap:13px; }
+  .dash-logo { width:48px; height:48px; flex:0 0 48px; border-radius:14px; background:#fff; border:1px solid #dce5f1; box-shadow:0 2px 5px rgba(20,46,88,.1),inset 0 1px 0 #fff; }
+  .dash-logo img { max-width:38px; max-height:38px; }
+  .dash-name { color:var(--ink); font-size:22px; line-height:1.15; font-weight:760; letter-spacing:-.45px; }
+  .dash-sub { display:inline-flex; margin-top:7px; padding:5px 11px; color:#0755cc; background:#dceaff; border:1px solid #c5dafa; border-radius:999px; font-size:13px; font-weight:650; }
+  .dash-meta { display:none; }
+  .dash-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; max-width:600px; margin-top:17px; }
+  .meter { min-width:0; padding:10px 11px; color:var(--ink); background:rgba(255,255,255,.88); border:1px solid rgba(205,219,238,.92); border-radius:12px; box-shadow:0 2px 5px rgba(21,50,97,.07),inset 0 1px 0 #fff; }
+  .meter span { display:block; color:#526884; font-size:10px; font-weight:650; text-transform:uppercase; letter-spacing:.35px; }
+  .meter b { display:block; margin-top:2px; color:#14294b; font-size:15px; font-weight:750; font-variant-numeric:tabular-nums; }
+  .meter i { display:block; height:6px; margin-top:7px; overflow:hidden; background:#dbe3ee; border-radius:999px; }
+  .meter i em { display:block; height:100%; width:0; background:linear-gradient(90deg,#3379f2,#1458d4); border-radius:999px; box-shadow:inset 0 1px 0 rgba(255,255,255,.45); }
+  .dash-photo { position:absolute; inset:0; z-index:1; min-height:0; overflow:hidden; border:0; border-radius:0; background:transparent; box-shadow:none; }
+  .dash-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+  .dash-photo::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(240,246,255,.98) 0%,rgba(240,246,255,.89) 33%,rgba(240,246,255,.08) 67%,rgba(12,35,70,.03) 100%); pointer-events:none; }
+  .dash-photo.empty img { display:none; }
+  .dash-photo .credit { display:none; }
+  .photo-gen { position:absolute; top:13px; right:13px; z-index:4; min-height:34px; padding:6px 10px; font-size:11px; }
+  .dash-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin:0 0 16px; }
+  .kpi { position:relative; display:grid; grid-template-columns:48px minmax(0,1fr); grid-template-rows:auto auto; align-items:center; column-gap:12px; min-height:126px; padding:17px 18px; overflow:hidden; }
+  .kpi-ico { grid-row:1 / span 2; display:grid; place-items:center; width:43px; height:43px; margin:0; border-radius:15px; background:linear-gradient(155deg,#f8fbff,#e7f0ff); border:1px solid #d5e2f7; box-shadow:0 3px 6px rgba(34,74,137,.12),inset 0 1px 0 #fff,inset 0 -1px 1px rgba(30,70,135,.05); }
+  .kpi-ico::before { width:21px; height:21px; background:#1458d4; box-shadow:none; }
+  .kpi-k { align-self:end; color:#52647f; font-size:13px; font-weight:550; letter-spacing:0; text-transform:none; }
+  .kpi-v { align-self:start; margin-top:2px; color:var(--ink); font-size:25px; font-weight:760; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+  .dash-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(340px,.85fr); gap:16px; }
+  .dash-grid .card { color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 4px 12px rgba(25,55,102,.055),inset 0 1px 0 #fff; padding:18px 20px; }
+  .dash-h { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+  .dash-h h3 { margin:0; color:#15294a; font-family:Georgia,"Times New Roman",serif; font-size:20px; font-weight:700; letter-spacing:-.25px; }
+  .dash-all { color:#1458d4; text-decoration:none; font-size:13px; font-weight:700; white-space:nowrap; }
+  .dash-all span { margin-left:4px; font-size:17px; }
+  .rec { display:flex; align-items:center; gap:11px; min-height:63px; padding:8px 0; border-bottom:1px solid #e8edf4; }
+  .rec:last-child { border-bottom:0; }
+  .rec-ico { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:13px; background:linear-gradient(150deg,#f7faff,#e9f1ff) !important; border:1px solid #d7e3f5; box-shadow:0 2px 5px rgba(35,71,126,.1),inset 0 1px 0 #fff; }
+  .ri { display:block; width:18px; height:18px; background:#1458d4; box-shadow:none; }
+  .rec-main { flex:1; min-width:0; }
+  .rec-main b,.rec-side b { display:block; color:var(--ink); font-size:13px; font-weight:700; }
+  .rec-main span,.rec-side span { display:block; color:var(--muted); font-size:11px; }
+  .rec-side { text-align:right; white-space:nowrap; }
+  .rec-side b { color:#1458d4; font-size:13px; }
+  #dashChart { width:100%; height:auto; display:block; }
+  #dashChart .ax { fill:#687a96; font-size:12px; }
+  #dashChart .vl { fill:#1458d4; font-size:12px; font-weight:700; }
+  .filters { display:flex; flex-wrap:wrap; gap:9px; align-items:flex-end; margin:0 0 12px; }
+  .filters label { flex:1 1 150px; min-width:130px; color:var(--muted); font-size:12px; }
+  .filters #fCount { align-self:center; }
+  tr.linked td { background:#f2f6fd; box-shadow:inset 3px 0 0 #7ca6eb; }
+  .colbar .btn { box-shadow:none; }
+
+  @media (min-width:761px) {
+    header {
+      position:fixed;
+      inset:0 auto 0 0;
+      z-index:20;
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+      justify-content:flex-start;
+      gap:22px;
+      width:218px;
+      height:100vh;
+      padding:27px 14px 18px;
+      overflow-y:auto;
+      color:#fff;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 170'%3E%3Cpath d='M0 170 L30 110 L55 130 L95 42 L130 112 L160 78 L200 124 L240 92 L240 170Z' fill='%231c4678'/%3E%3Cpath d='M0 170 L50 128 L90 150 L140 98 L185 140 L240 118 L240 170Z' fill='%23265184'/%3E%3Cpath d='M95 42 L104 64 L97 60 L88 70 L95 42Z M140 98 L146 110 L138 106Z' fill='%23e8f6ff' opacity='.72'/%3E%3C/svg%3E") bottom left / 240px 170px no-repeat,
+        linear-gradient(180deg,#102c53,#0c2343);
+      box-shadow:1px 0 0 rgba(14,39,75,.12);
+    }
+    .head-left { display:flex; flex-direction:column; align-items:stretch; gap:17px; }
+    .app-brand { flex-direction:column; justify-content:center; gap:7px; padding:2px 0 3px; color:#fff; }
+    .app-brand-mark { width:54px; height:36px; flex-basis:36px; }
+    .app-brand-mark svg { width:52px; height:32px; stroke-width:2.1; }
+    header h1 { color:#fff; font-family:Georgia,"Times New Roman",serif; font-size:22px; font-weight:700; letter-spacing:-.45px; }
+    #carSelect { width:100%; min-width:0; color:#f4f7fc; background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.15); }
+    #carSelect option { color:#14294b; background:#fff; }
+    header nav { display:flex; flex-direction:column; align-items:stretch; gap:7px; }
+    header nav button { display:flex; align-items:center; gap:11px; width:100%; min-height:46px; padding:11px 13px; color:#d6e1f1; text-align:left; font-size:14px; }
+    header nav button::before { width:18px; height:18px; flex:0 0 18px; }
+    header nav button:hover { color:#fff; background:rgba(255,255,255,.09); }
+    header nav button.active { color:#fff; background:linear-gradient(180deg,#2b6ee8,#1050c5); }
+    header .status { margin-top:auto; padding:8px 4px; color:#b6c6de; font-size:11px; }
+    main { width:calc(100% - 218px); max-width:none; margin-left:218px; padding:30px 32px 64px; }
+    #tab-journal { max-width:1510px; margin:0 auto; }
+    .dash-car { min-height:306px; }
+    .dash-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .dash-chart { min-width:0; }
+  }
+  @media (min-width:761px) and (max-width:1100px) {
+    main { padding-left:22px; padding-right:22px; }
+    .dash-car { min-height:280px; }
+    .dash-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .dash-grid { grid-template-columns:minmax(0,1fr); }
+  }
+
+  @media (max-width:760px) {
+    header {
+      position:sticky;
+      top:0;
+      z-index:25;
+      display:flex;
+      flex-direction:row;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      min-height:62px;
+      padding:calc(9px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 9px calc(12px + env(safe-area-inset-left));
+      color:var(--ink);
+      background:rgba(247,250,255,.96);
+      border-bottom:1px solid rgba(208,220,238,.84);
+      box-shadow:0 3px 12px rgba(25,55,102,.04);
+      backdrop-filter:blur(10px);
+      -webkit-backdrop-filter:blur(10px);
+    }
+    .head-left { display:flex; flex-direction:row; align-items:center; gap:8px; width:auto; min-width:0; }
+    .app-brand { gap:0; }
+    .app-brand-mark { display:none; }
+    header h1 { font-size:21px; font-weight:760; letter-spacing:-.6px; }
+    #headLogo { display:none !important; }
+    #carSelect { width:auto; max-width:132px; min-width:0; margin-left:4px; padding:6px 8px; overflow:hidden; font-size:11px; text-overflow:ellipsis; }
+    header .gear {
+      display:grid;
+      place-items:center;
+      position:static;
+      flex:0 0 42px;
+      width:42px;
+      height:42px;
+      color:#14294b;
+      background:linear-gradient(150deg,#fff,#eef4fe);
+      border:1px solid #d5e1f2;
+      border-radius:14px;
+      box-shadow:0 3px 7px rgba(30,64,116,.12),inset 0 1px 0 #fff;
+      font-size:19px;
+      cursor:pointer;
+    }
+    header nav {
+      position:fixed;
+      left:0;
+      right:0;
+      bottom:0;
+      z-index:40;
+      display:flex;
+      justify-content:space-around;
+      gap:0;
+      padding:7px 5px calc(8px + env(safe-area-inset-bottom));
+      background:rgba(255,255,255,.97);
+      border-top:1px solid #dce5f0;
+      box-shadow:0 -4px 16px rgba(22,48,84,.08);
+      backdrop-filter:blur(12px);
+      -webkit-backdrop-filter:blur(12px);
+    }
+    header nav button {
+      display:flex;
+      flex:1 1 0;
+      min-width:0;
+      min-height:50px;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:3px;
+      padding:5px 2px 4px;
+      color:#697a94;
+      border:0;
+      border-radius:11px;
+      font-size:10px;
+      line-height:1.15;
+      text-align:center;
+    }
+    header nav button::before { display:block; width:20px; height:20px; flex:0 0 20px; background:currentColor; }
+    header nav button.active { color:#1158d5; background:#edf3ff; box-shadow:inset 0 1px 0 #fff; }
+    header nav button[data-tab=settings] { display:none; }
+    header .status { display:none; }
+    main { width:100%; max-width:none; margin:0; padding:12px 12px calc(88px + env(safe-area-inset-bottom)); }
+    .dash {
+      display:grid;
+      grid-template-columns:1fr;
+      grid-template-areas:"greeting" "date" "car" "cta" "kpis" "recent";
+      gap:0;
+    }
+    .dash-top,.dash-intro,.dash-head-actions { display:contents; }
+    .dash-hi { grid-area:greeting; margin:5px 0 0; color:#14294b; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:29px; font-weight:760; letter-spacing:-.85px; }
+    .dash-tagline { display:none; }
+    .dash-date { grid-area:date; margin:3px 0 14px; color:#60718c; font-size:14px; }
+    .dash-date::before { content:none; }
+    .dash-new { grid-area:cta; width:100%; min-height:54px; margin:0 0 14px; border-radius:15px; font-size:17px; letter-spacing:-.15px; box-shadow:0 4px 0 #0d3f9f,0 8px 16px rgba(19,76,180,.22),inset 0 1px 0 rgba(255,255,255,.4); }
+    .dash-car {
+      grid-area:car;
+      display:grid;
+      grid-template-columns:minmax(125px,42%) minmax(0,1fr);
+      align-items:stretch;
+      gap:12px;
+      min-height:0;
+      margin:0 0 14px;
+      padding:12px;
+      color:var(--ink);
+      background:#fff;
+      border:1px solid #d9e3f1;
+      border-radius:19px;
+      box-shadow:0 5px 15px rgba(27,63,120,.1),inset 0 1px 0 #fff;
+    }
+    .dash-car-main { position:relative; z-index:2; grid-column:2; max-width:none; min-width:0; align-self:center; }
+    .dash-car-head { display:block; }
+    .dash-logo { display:none; }
+    .dash-name { color:#13294a; font-size:17px; line-height:1.18; font-weight:760; letter-spacing:-.5px; }
+    .dash-sub { margin-top:6px; padding:4px 9px; color:#1458d4; background:#e5efff; border-color:#cfdef7; font-size:12px; }
+    .dash-meta { display:block; margin-top:4px; color:#6b7b95; font-size:12px; font-weight:550; }
+    .dash-meters { display:grid; grid-template-columns:1fr; gap:7px; max-width:none; margin-top:9px; }
+    .dash-meters .meter:first-child { display:none; }
+    .meter { display:grid; grid-template-columns:38px 1fr; align-items:center; gap:2px 7px; padding:3px 0; background:transparent; border:0; border-radius:0; box-shadow:none; }
+    .meter span { grid-row:1; color:#596a84; font-size:9px; font-weight:650; letter-spacing:0; text-transform:none; }
+    .meter b { grid-row:1; justify-self:end; margin:0; color:#53647f; font-size:10px; font-weight:650; }
+    .meter i { grid-column:1 / -1; height:6px; margin:2px 0 0; background:#dfe7f2; }
+    .meter i em { background:linear-gradient(90deg,#367ef5,#1559d5); box-shadow:0 1px 2px rgba(20,66,146,.2); }
+    .dash-photo {
+      position:relative;
+      inset:auto;
+      z-index:1;
+      grid-column:1;
+      grid-row:1;
+      order:0;
+      width:100%;
+      min-height:145px;
+      height:100%;
+      overflow:hidden;
+      background-color:#eef3fa;
+      background-image:url("assets/vehicle-hero.png");
+      background-size:auto 330%;
+      background-position:87% 50%;
+      border:1px solid #dbe4ef;
+      border-radius:13px;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+    }
+    .dash-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:73% center; }
+    .dash-photo::after { content:none; }
+    .dash-photo .credit { display:none; }
+    .photo-gen { top:5px; right:5px; min-height:27px; padding:3px 6px; border-radius:8px; font-size:9px; }
+    .dash-kpis { grid-area:kpis; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0 0 17px; }
+    .kpi { grid-template-columns:48px minmax(0,1fr); column-gap:9px; min-height:100px; padding:12px 11px; border-radius:17px; }
+    .kpi-ico { width:43px; height:43px; border-radius:15px; }
+    .kpi-ico::before { width:21px; height:21px; }
+    .kpi-k { font-size:12px; line-height:1.2; }
+    .kpi-v { margin-top:3px; font-size:20px; letter-spacing:-.4px; }
+    .dash-grid { display:contents; }
+    .dash-list { grid-area:recent; }
+    .dash-chart { display:none; }
+    .dash-grid .card { padding:16px 14px 10px; border-radius:18px; }
+    .dash-h { margin-bottom:7px; }
+    .dash-h h3 { color:#14294b; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:20px; font-weight:760; letter-spacing:-.6px; }
+    .dash-all { font-size:12px; }
+    .rec { gap:10px; min-height:71px; padding:8px 0; }
+    .rec-ico { width:40px; height:40px; flex-basis:40px; border-radius:14px; }
+    .ri { width:20px; height:20px; }
+    .rec-main b { font-size:14px; }
+    .rec-main span { font-size:12px; }
+    .rec-side b { font-size:13px; }
+    .rec-side span { font-size:11px; }
+    .subtabs { width:100%; }
+    .chart-wrap { margin:0; border-radius:14px; overflow:auto; padding:10px; }
+    .scroll { background:transparent; border:0; }
+    table tr { background:#fff; border-color:var(--line); border-radius:13px; box-shadow:0 2px 6px rgba(22,48,84,.05); }
+  }
+  @media (max-width:390px) {
+    .head-left { gap:4px; }
+    header h1 { font-size:19px; }
+    #carSelect { max-width:105px; font-size:10px; }
+    .dash-hi { font-size:27px; }
+    .dash-car { grid-template-columns:minmax(112px,40%) minmax(0,1fr); gap:9px; padding:10px; }
+    .dash-photo { min-height:138px; }
+    .dash-name { font-size:15px; }
+    .dash-meters { gap:5px; }
+    .kpi { grid-template-columns:40px minmax(0,1fr); gap:7px; padding:10px 9px; }
+    .kpi-ico { width:38px; height:38px; }
+    .kpi-ico::before { width:19px; height:19px; }
+    .kpi-v { font-size:18px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
+  }
+
+  /* Final visual corrections: remove leftover neon overrides and match the supplied mockups. */
+  .dash-car .meter {
+    color:#14294b;
+    background:rgba(255,255,255,.9);
+    border-color:#d5e0ef;
+    box-shadow:0 2px 5px rgba(21,50,97,.07),inset 0 1px 0 #fff;
+  }
+  .dash-car .meter span { color:#526884; }
+  .dash-car .meter b { color:#14294b; }
+  .dash-car .meter i { background:#dbe3ee; }
+  .dash-car .meter i em { background:linear-gradient(90deg,#3379f2,#1458d4); box-shadow:none; }
+  .kpi::before { content:none; display:none; }
+  .kpi:hover,.card:hover { transform:none; }
+  .kpi { background:linear-gradient(145deg,#fff,#f8faff); }
+  .dash-grid .card { background:linear-gradient(145deg,#fff,#fbfcff); }
+  .dash-all:hover { color:#063fae; text-decoration:underline; text-underline-offset:3px; }
+  .dash-photo.empty img { display:block; }
+  header #carSelect { display:none !important; }
+
+  @media (min-width:1101px) {
+    .dash-hi { font-size:43px; line-height:1.12; letter-spacing:-1.3px; }
+    .dash-tagline { font-size:20px; }
+    .dash-top { margin-bottom:22px; }
+    .dash-car { min-height:322px; padding:30px 34px; border-radius:24px; }
+    .dash-car-main { max-width:61%; }
+    .dash-name { font-size:30px; letter-spacing:-.7px; }
+    .dash-sub { padding:6px 14px; font-size:15px; }
+    .dash-meters { gap:12px; max-width:640px; margin-top:19px; }
+    .dash-car .meter { padding:12px 14px; border-radius:14px; }
+    .dash-car .meter span { font-size:12px; }
+    .dash-car .meter b { font-size:20px; }
+    .dash-kpis { gap:16px; margin-bottom:20px; }
+    .kpi { min-height:132px; padding:18px 20px; }
+    .kpi-ico { width:50px; height:50px; border-radius:17px; }
+    .kpi-ico::before { width:25px; height:25px; }
+    .kpi-k { font-size:14px; }
+    .kpi-v { font-size:29px; }
+    .dash-grid { gap:20px; }
+    .dash-grid .card { padding:22px 24px; border-radius:21px; }
+    .dash-h h3 { font-size:24px; }
+    .rec { min-height:70px; gap:14px; }
+    .rec-ico { width:43px; height:43px; flex-basis:43px; border-radius:15px; }
+    .rec-main b,.rec-side b { font-size:16px; }
+    .rec-main span,.rec-side span { font-size:13px; }
+  }
+  @media (min-width:761px) and (max-width:1350px) {
+    .kpi { grid-template-columns:42px minmax(0,1fr); column-gap:9px; padding:14px; }
+    .kpi-ico { width:40px; height:40px; border-radius:14px; }
+    .kpi-ico::before { width:20px; height:20px; }
+    .kpi-v { font-size:21px; letter-spacing:-.35px; }
+    .dash-grid .card { padding:18px; }
+    .dash-h h3 { font-size:20px; }
+  }
+  @media (max-width:760px) {
+    .dash-car .meter { padding:3px 0; background:transparent; border:0; box-shadow:none; }
+    .dash-car .meter span,.dash-car .meter b { color:#53647f; }
+    .dash-car .meter i { background:#dfe7f2; }
+    .dash-photo { background-size:auto 135%; background-position:86% center; }
+    .dash-photo img { object-fit:cover; object-position:74% center; }
+    .kpi { background:linear-gradient(145deg,#fff,#f8faff); }
+    .dash-grid .card { background:linear-gradient(145deg,#fff,#fbfcff); }
+    .dash-hi { font-size:31px; }
+    .dash-car { min-height:174px; }
+    .dash-photo { min-height:150px; }
+  }
+
+  .version-switch { position:fixed; left:14px; bottom:14px; z-index:80; display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:9px 13px; border:1px solid rgba(255,255,255,.18); border-radius:12px; color:#fff; background:linear-gradient(180deg,#3478f3,#1455d0); box-shadow:0 3px 0 #0d3f9f,0 7px 16px rgba(8,25,55,.28),inset 0 1px 0 rgba(255,255,255,.3); font:700 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-decoration:none; white-space:nowrap; transition:transform .16s ease,filter .16s ease; }
+  .version-switch:hover { filter:brightness(1.08); transform:translateY(-1px); }
+  .version-switch:focus-visible { outline:3px solid #80b0ff; outline-offset:3px; }
+  @media (max-width:760px) { .version-switch { left:10px; bottom:calc(70px + env(safe-area-inset-bottom)); min-height:38px; padding:8px 11px; font-size:12px; } }
+
+  .version-switch { position:static; align-self:stretch; display:flex; width:100%; min-height:44px; align-items:center; justify-content:flex-start; margin:0; padding:10px 13px; border:1px solid rgba(255,255,255,.12); border-radius:12px; color:#9fb4d2; background:rgba(255,255,255,.035); box-shadow:none; font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-decoration:none; white-space:nowrap; transition:background .16s ease,border-color .16s ease,color .16s ease; }
+  .version-switch:hover { color:#fff; border-color:rgba(140,181,255,.3); background:rgba(255,255,255,.08); }
+  @media (max-width:760px) { .version-switch { position:fixed; left:10px; bottom:calc(70px + env(safe-area-inset-bottom)); width:auto; align-self:auto; min-height:38px; padding:8px 11px; } }
+</style>
+</head>
+<body data-engine="hybrid">
+<div id="lockScreen" class="lock hidden">
+  <form id="lockForm" class="lock-box">
+    <h2>Журнал зашифрован</h2>
+    <p class="hint">Введите пароль шифрования. Без него данные не открыть, восстановить пароль нельзя.</p>
+    <input type="password" name="pw" required autocomplete="current-password" placeholder="Пароль">
+    <button class="btn" type="submit">Открыть</button>
+    <p id="lockErr" class="hint" style="color:var(--bad)"></p>
+  </form>
+</div>
+<header>
+  <div class="head-left">
+    <div class="app-brand">
+      <span class="app-brand-mark" aria-hidden="true"><svg viewBox="0 0 64 36"><path d="M5 24h4l5-11c1-2 3-3 5-3h25c3 0 5 1 7 4l6 10h3c2 0 3 1 3 3v3H2v-3c0-2 1-3 3-3Z"/><path d="M14 13h34M20 10l2-6h18l5 6M8 23h9m30 0h9"/><circle cx="16" cy="29" r="4"/><circle cx="49" cy="29" r="4"/></svg></span>
+      <h1>Журнал авто</h1>
+    </div>
+    <span id="headLogo" class="logo nologo hidden" data-l="?"></span>
+    <select id="carSelect" class="hidden" aria-label="Машина"></select>
+  </div>
+  <button class="gear" id="gearBtn" type="button" aria-label="Настройки">⚙</button>
+  <nav>
+    <button data-tab="journal" class="active">Журнал</button>
+    <button data-tab="repairs">Ремонты</button>
+    <button data-tab="totals">Итоги</button>
+    <button data-tab="chart">График</button>
+    <button data-tab="cars">Машины</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+  <a class="version-switch version-switch-v2" href="../index.html" aria-label="Перейти к версии 1">← Версия 1</a>
+  <div class="status" id="status"></div>
+</header>
+
+<main>
+  <!-- ЖУРНАЛ -->
+  <section id="tab-journal">
+    <div id="noCar" class="note hidden">Добавьте машину во вкладке «Машины», чтобы вести журнал.</div>
+    <div id="journalBody">
+      <section id="dash" class="dash">
+        <div class="dash-top">
+          <div class="dash-intro">
+            <div class="dash-hi" id="dashHi">Добро пожаловать</div>
+            <div class="dash-tagline">Ваш автомобильный журнал</div>
+          </div>
+          <div class="dash-head-actions">
+            <div class="dash-date" id="dashDate"></div>
+            <button class="btn dash-new" id="dashNew" type="button">+ Новая запись</button>
+          </div>
+        </div>
+        <div class="dash-car card">
+          <div class="dash-car-main">
+          <div class="dash-car-head">
+            <div class="dash-logo" id="dashLogo"></div>
+            <div>
+              <div class="dash-name" id="dashName"></div>
+              <div class="dash-sub" id="dashSub"></div>
+            </div>
+          </div>
+          <div class="dash-meters">
+            <div class="meter"><span>Пробег</span><b id="dashOdo">—</b></div>
+            <div class="meter" id="dashFuelBox"><span>Бак</span><b id="dashFuel">—</b><i><em id="dashFuelBar"></em></i></div>
+            <div class="meter" id="dashElecBox"><span>Батарея</span><b id="dashElec">—</b><i><em id="dashElecBar"></em></i></div>
+          </div>
+          </div>
+          <div class="dash-photo empty" id="dashPhotoBox"><img id="dashPhoto" alt=""><span class="credit">Фото: Wikimedia Commons</span><button class="btn ghost photo-gen" id="dashGenPhoto" type="button">🔄 Другое фото</button></div>
+        </div>
+        <div class="dash-kpis">
+          <div class="card kpi"><span class="kpi-ico k1" aria-hidden="true"></span><div class="kpi-k">Расходы за месяц</div><div class="kpi-v" id="kpiMonth">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k2" aria-hidden="true"></span><div class="kpi-k">Топливо</div><div class="kpi-v" id="kpiFuel">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k3" aria-hidden="true"></span><div class="kpi-k" id="kpiConsLabel">Средний расход</div><div class="kpi-v" id="kpiCons">—</div></div>
+          <div class="card kpi"><span class="kpi-ico k4" aria-hidden="true"></span><div class="kpi-k">Ремонты всего</div><div class="kpi-v" id="kpiRepairs">—</div></div>
+        </div>
+        <div class="dash-grid">
+          <div class="card dash-list">
+            <div class="dash-h"><h3>Последние записи журнала</h3><a class="dash-all" href="#journal" id="dashRecentAll">Весь журнал <span aria-hidden="true">→</span></a></div>
+            <div id="dashRecent"></div>
+          </div>
+          <div class="card dash-chart">
+            <div class="dash-h"><h3 id="dashChartTitle">Расход, тг/км за 6 месяцев</h3></div>
+            <svg id="dashChart" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" aria-label="Расход, тг/км за 6 месяцев"></svg>
+          </div>
+        </div>
+      </section>
+      <div class="subtabs" role="tablist">
+        <button type="button" class="active" data-sub="subEvents">Заправки и зарядки</button>
+        <button type="button" data-sub="subSegments">Отрезки (расход)</button>
+      </div>
+      <div id="subEvents">
+      <div class="toolbar">
+        <button class="btn" id="btnNewEvent">+ Заправка / зарядка</button>
+        <span class="hint">Остатки вводятся ДО заправки или зарядки.</span>
+      </div>
+      <form id="eventForm" class="grid hidden">
+        <input type="hidden" name="id">
+        <label>Дата<input type="date" name="date" required></label>
+        <label>Пробег, км<input type="number" name="odometer" step="1" required></label>
+        <label>Место (АЗС / зарядка)
+          <span class="combo">
+            <input type="text" name="station" autocomplete="off">
+            <div id="stationList" class="combo-list hidden" role="listbox"></div>
+          </span>
+        </label>
+        <label class="check-row"><input type="checkbox" name="multiRefuel"><span>Несколько заправок (пропущены)</span></label>
+        <label data-engine-field="fuel hybrid">Заправка
+          <span class="unitRow">
+            <input type="number" name="fuelSum" step="0.01" min="0" value="0" inputmode="decimal">
+            <select name="fuelAmtUnit" aria-label="Единица заправки"><option value="sum">тг</option><option value="l">л</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="fuelSum"></span>
+        </label>
+        <label data-engine-field="fuel hybrid">Цена топлива, тг/л<input type="number" name="fuelPrice" step="0.01" min="0"></label>
+        <label id="gradeField">Марка бензина<select name="fuelGrade"></select></label>
+        <label data-engine-field="fuel hybrid">Остаток топлива до заправки
+          <span class="unitRow">
+            <input type="number" name="fuelLeftBefore" step="0.001" min="0" inputmode="decimal">
+            <select name="fuelUnit" aria-label="Единица остатка топлива"><option value="l">л</option><option value="pct">%</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="fuelLeftBefore"></span>
+        </label>
+        <label data-engine-field="electric hybrid">Зарядка
+          <span class="unitRow">
+            <input type="number" name="elecSum" step="0.01" min="0" value="0" inputmode="decimal">
+            <select name="elecAmtUnit" aria-label="Единица зарядки"><option value="sum">тг</option><option value="l">кВт·ч</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="elecSum"></span>
+        </label>
+        <label data-engine-field="electric hybrid">Цена кВт·ч, тг<input type="number" name="elecPrice" step="0.01" min="0"></label>
+        <label data-engine-field="electric hybrid">Заряд батареи до зарядки
+          <span class="unitRow">
+            <input type="number" name="elecLeftBefore" step="0.001" min="0" inputmode="decimal">
+            <select name="elecUnit" aria-label="Единица заряда батареи"><option value="l">кВт·ч</option><option value="pct">%</option></select>
+          </span>
+          <span class="hint unitHint" data-hint="elecLeftBefore"></span>
+        </label>
+        <div style="grid-column:1/-1; display:flex; gap:8px;">
+          <button class="btn" type="submit">Сохранить</button>
+          <button class="btn ghost" type="button" id="btnCancelEvent">Отмена</button>
+          <button class="btn danger" type="button" id="btnDeleteEvent">Удалить запись</button>
+        </div>
+      </form>
+
+      <h2>Заправки и зарядки</h2>
+      <div class="filters" id="journalFilters">
+        <label>Дата с<input type="date" id="fDateFrom"></label>
+        <label>Дата по<input type="date" id="fDateTo"></label>
+        <label>Месяц<input type="month" id="fMonth"></label>
+        <label>Место<input type="search" id="fStation" placeholder="например, Helios"></label>
+        <label>Марка топлива<select id="fGrade"><option value="">Все марки</option></select></label>
+        <button class="btn ghost small" type="button" id="fReset">Сбросить</button>
+        <span class="hint" id="fCount"></span>
+      </div>
+      <div class="colbar" data-cols="eventsTable"></div><div class="scroll"><table id="eventsTable"></table></div>
+
+      </div>
+      <div id="subSegments" class="hidden">
+        <h2>Отрезки между записями (расход)</h2>
+        <p class="hint">Отрезок — путь от одной записи до следующей. Расход — по остаткам: сколько ушло топлива и заряда между двумя записями.</p>
+        <div class="colbar" data-cols="segmentsTable"></div><div class="scroll"><table id="segmentsTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- РЕМОНТЫ -->
+  <section id="tab-repairs" class="hidden">
+    <div class="toolbar">
+      <button class="btn" id="btnNewRepair">+ Ремонт / запчасть</button>
+    </div>
+    <form id="repairForm" class="grid hidden">
+      <input type="hidden" name="id">
+      <label>Дата<input type="date" name="date" required></label>
+      <label>Работа / запчасть<input type="text" name="item" required></label>
+      <label>Стоимость, тг<input type="number" name="cost" step="0.01" min="0" required></label>
+      <label>Пробег, км<input type="number" name="odometer" step="1"></label>
+      <label>Примечание<input type="text" name="note"></label>
+      <div style="grid-column:1/-1; display:flex; gap:8px;">
+        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn ghost" type="button" id="btnCancelRepair">Отмена</button>
+      </div>
+    </form>
+    <div class="colbar" data-cols="repairsTable"></div><div class="scroll"><table id="repairsTable"></table></div>
+  </section>
+
+  <!-- ИТОГИ -->
+  <section id="tab-totals" class="hidden">
+    <div class="range">
+      <label>С даты<input type="date" id="totFrom"></label>
+      <label>По дату<input type="date" id="totTo"></label>
+      <button class="btn ghost" id="btnTotAll">За всё время</button>
+    </div>
+    <div class="cards" id="cards"></div>
+    <div class="note" id="totalsNote"></div>
+    <h2>Что входит в расчёт</h2>
+    <div class="colbar" data-cols="totalsTable"></div><div class="scroll"><table id="totalsTable"></table></div>
+  </section>
+
+  <!-- ГРАФИК -->
+  <section id="tab-chart" class="hidden">
+    <div class="range">
+      <label>Показатель<select id="chartMetric"></select></label>
+      <label>С даты<input type="date" id="chartFrom"></label>
+      <label>По дату<input type="date" id="chartTo"></label>
+      <button class="btn ghost" id="btnChart30">Последние 30 дней</button>
+      <button class="btn ghost" id="btnChartAll">Все записи</button>
+    </div>
+    <p class="hint" id="chartInfo"></p>
+    <div class="chart-wrap"><svg id="chartSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="График расхода"></svg></div>
+    <p class="hint">Каждый столбец — отрезок между двумя записями; дата — конец отрезка. Наведите курсор, чтобы увидеть значение. Пунктир — среднее за период.</p>
+  </section>
+
+  <!-- МАШИНЫ -->
+  <section id="tab-cars" class="hidden">
+    <div class="toolbar">
+      <button class="btn" id="btnNewCar">+ Добавить машину</button>
+    </div>
+    <form id="carForm" class="grid hidden">
+      <input type="hidden" name="id">
+      <label>Марка<input type="text" name="make" required placeholder="Lynk & Co" list="brandList" autocomplete="off"></label>
+      <label>Модель<input type="text" name="model" required placeholder="08" list="modelList" autocomplete="off"></label>
+      <datalist id="brandList"></datalist>
+      <datalist id="modelList"></datalist>
+      <label>Год выпуска<input type="number" name="year" min="1950" max="2100" step="1"></label>
+      <label>Объём двигателя, л<input type="number" name="engineVolume" min="0" max="12" step="0.1" placeholder="2.0"></label>
+      <label>Тип двигателя
+        <select name="engine">
+          <option value="petrol">Бензин</option>
+          <option value="diesel">Дизель</option>
+          <option value="electric">Электро</option>
+          <option value="hybrid" selected>Гибрид</option>
+        </select>
+      </label>
+      <label>Стартовый пробег, км<input type="number" name="startOdometer" min="0" step="1" required></label>
+      <label data-engine-field="fuel hybrid">Цена топлива по умолчанию, тг/л<input type="number" name="fuelPrice" min="0" step="0.01"></label>
+      <label data-engine-field="electric hybrid">Цена кВт·ч по умолчанию, тг<input type="number" name="elecPrice" min="0" step="0.01"></label>
+      <label data-engine-field="fuel hybrid">Объём бака, л<input type="number" name="tankVolume" min="0" step="0.1"></label>
+      <label data-engine-field="electric hybrid">Ёмкость батареи, кВт·ч<input type="number" name="batteryKwh" min="0" step="0.1"></label>
+      <label data-engine-field="fuel hybrid">Остаток топлива в записи по умолчанию
+        <select name="defaultFuelUnit"><option value="l">литры (л)</option><option value="pct">проценты (%)</option></select>
+      </label>
+      <label data-engine-field="electric hybrid">Заряд батареи в записи по умолчанию
+        <select name="defaultElecUnit"><option value="l">кВт·ч</option><option value="pct">проценты (%)</option></select>
+      </label>
+      <label data-engine-field="fuel hybrid">Марка ГСМ по умолчанию
+        <select name="defaultFuelGrade"></select>
+      </label>
+      <label style="grid-column:1/-1;">Ссылка на логотип (необязательно, если марки нет в каталоге)<input type="url" name="logoUrl" placeholder="https://…/logo.png"></label>
+      <div style="grid-column:1/-1; display:flex; gap:10px; align-items:center;">
+        <span id="brandPreview" class="logo nologo" data-l="?"></span>
+        <span class="hint" style="margin:0">Логотип подтянется из каталога по марке. Модель из списка сама подставит тип двигателя.</span>
+      </div>
+      <div style="grid-column:1/-1; display:flex; gap:8px;">
+        <button class="btn" type="submit">Сохранить</button>
+        <button class="btn ghost" type="button" id="btnCancelCar">Отмена</button>
+      </div>
+    </form>
+    <div class="colbar" data-cols="carsTable"></div><div class="scroll"><table id="carsTable"></table></div>
+    <p class="hint">Для бензина и дизеля ведётся учёт литров, для электро — кВт·ч, для гибрида — топливо и электричество вместе.</p>
+  </section>
+
+  <!-- НАСТРОЙКИ -->
+  <section id="tab-settings" class="hidden">
+    <h2>Места заправки и зарядки</h2>
+    <form id="stationForm" class="grid">
+      <label>Новое место<input type="text" name="name" required placeholder="например, Helios"></label>
+      <div style="display:flex; align-items:end;"><button class="btn" type="submit">Добавить в список</button></div>
+    </form>
+    <p class="hint">Список подсказывает места при вводе заправки. Если нужного места нет, введите его вручную в форме — оно добавится в список само.</p>
+    <div class="card-box" id="stationsList"></div>
+
+    <h2>Марки бензина</h2>
+    <div class="card-box">
+      <form id="gradeForm" class="toolbar">
+        <input type="text" name="name" required placeholder="Например, АИ-92 Premium" style="max-width:280px">
+        <button class="btn" type="submit">Добавить марку</button>
+      </form>
+      <div id="gradeList"></div>
+      <p class="hint">Эти марки появляются в списке «Марка бензина» в записи заправки. Удалить можно любую; у уже сохранённых записей марка останется.</p>
+    </div>
+    <h2>Хранение данных</h2>
+    <div class="card-box">
+      <p id="storageInfo" class="hint"></p>
+      <div class="toolbar">
+        <button class="btn" id="btnConnect">Подключить OneDrive</button>
+        <button class="btn ghost" id="btnSyncNow">Синхронизировать</button>
+        <button class="btn ghost" id="btnDisconnect">Отключить OneDrive</button>
+      </div>
+      <div class="toolbar">
+        <button class="btn ghost" id="btnExport">Скачать копию (JSON)</button>
+        <label class="btn ghost" style="cursor:pointer;">Загрузить JSON<input type="file" id="fileImport" accept="application/json" class="hidden"></label>
+        <button class="btn ghost" id="btnLoadSeed">Загрузить данные из таблицы Excel</button>
+      </div>
+      <p class="hint">Загрузка заменяет все текущие данные. Перед этим сохраните копию.</p>
+    </div>
+    <h2>Шифрование</h2>
+    <div class="card-box">
+      <p id="cryptoInfo" class="hint"></p>
+      <form id="cryptoForm" class="grid" style="margin:10px 0 0;">
+        <label>Пароль (не короче 8 символов)<input type="password" name="p1" minlength="8" required autocomplete="new-password"></label>
+        <label>Повторите пароль<input type="password" name="p2" minlength="8" required autocomplete="new-password"></label>
+        <div style="grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" type="submit" id="btnCryptoSet">Зашифровать журнал</button>
+          <button class="btn ghost hidden" type="button" id="btnLockNow">Заблокировать</button>
+        </div>
+      </form>
+      <p class="note">Журнал шифруется AES-256 в этом браузере и в OneDrive. Ключ выводится из пароля (PBKDF2, 600 000 итераций). Пароль нигде не хранится и не восстанавливается: забудете его, данные не откроются. Сохраните пароль в менеджере паролей.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
+<script src="js/calc.js?v=19"></script>
+<script src="js/brands.js?v=9"></script>
+<script src="js/config.js?v=9"></script>
+<script src="js/sync.js?v=10"></script>
+<script src="js/vault.js?v=9"></script>
+<script src="js/cols.js?v=10"></script>
+<script src="js/app.js?v=61"></script>
+</body>
+</html>
